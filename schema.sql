@@ -1,0 +1,82 @@
+-- Single Source of Truth schema for UCR Workshop Real-time Q&A Platform (MVP1)
+-- Normalized relational schema (1NF+, zero JSON columns)
+-- Shared by both app/database/db.py and standalone manage_db.py
+
+CREATE TABLE IF NOT EXISTS question_sets (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS questions (
+    id TEXT PRIMARY KEY,
+    question_set_id TEXT NOT NULL,
+    order_index INTEGER NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('single_choice', 'multi_select', 'free_text')),
+    text TEXT NOT NULL,
+    image_path TEXT,
+    UNIQUE (question_set_id, order_index),
+    FOREIGN KEY (question_set_id) REFERENCES question_sets(id)
+);
+
+CREATE TABLE IF NOT EXISTS choices (
+    question_id TEXT NOT NULL,
+    id TEXT NOT NULL,
+    order_index INTEGER NOT NULL CHECK (order_index BETWEEN 1 AND 4),
+    label TEXT NOT NULL,
+    image_path TEXT,
+    PRIMARY KEY (question_id, id),
+    UNIQUE (question_id, order_index),
+    FOREIGN KEY (question_id) REFERENCES questions(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    id TEXT PRIMARY KEY,
+    question_set_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('LOBBY', 'IN_PROGRESS', 'ENDED')),
+    current_question_id TEXT,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (question_set_id) REFERENCES question_sets(id),
+    FOREIGN KEY (current_question_id) REFERENCES questions(id)
+);
+
+CREATE TABLE IF NOT EXISTS session_locked_questions (
+    session_id TEXT NOT NULL,
+    question_id TEXT NOT NULL,
+    locked_at TEXT NOT NULL,
+    PRIMARY KEY (session_id, question_id),
+    FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE,
+    FOREIGN KEY (question_id) REFERENCES questions(id)
+);
+
+CREATE TABLE IF NOT EXISTS participants (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    age INTEGER NOT NULL CHECK (age > 0 AND age < 120),
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (session_id) REFERENCES sessions(id)
+);
+
+CREATE TABLE IF NOT EXISTS responses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    participant_id TEXT NOT NULL,
+    question_id TEXT NOT NULL,
+    answer_text TEXT,
+    updated_at TEXT NOT NULL,
+    UNIQUE (session_id, participant_id, question_id),
+    UNIQUE (id, question_id),
+    FOREIGN KEY (session_id) REFERENCES sessions(id),
+    FOREIGN KEY (participant_id) REFERENCES participants(id),
+    FOREIGN KEY (question_id) REFERENCES questions(id)
+);
+
+CREATE TABLE IF NOT EXISTS response_choices (
+    response_id INTEGER NOT NULL,
+    question_id TEXT NOT NULL,
+    choice_id TEXT NOT NULL,
+    PRIMARY KEY (response_id, choice_id),
+    FOREIGN KEY (response_id, question_id) REFERENCES responses(id, question_id) ON DELETE CASCADE,
+    FOREIGN KEY (question_id, choice_id) REFERENCES choices(question_id, id)
+);
