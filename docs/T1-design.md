@@ -4,7 +4,7 @@
 เก็บทั้ง **ชุดคำถาม (Questions & Choices)** และ **ข้อมูลหน้างาน (Sessions, Participants, Responses)** ไว้ในฐานข้อมูล SQLite เดียวกันทั้งหมด เพื่อให้เป็น **Single Source of Truth**:
 - มี Foreign Key คุมความถูกต้องของข้อมูลตั้งแต่ระดับฐานข้อมูล (เช่น ห้ามเก็บคำตอบของ `question_id` ที่ไม่มีอยู่จริง)
 - ตอนส่งออกข้อมูล (Export) หรือส่งต่อให้ระบบอื่นในอนาคต สามารถ `JOIN` จากไฟล์ `.db` ไฟล์เดียวได้เลย ไม่เสี่ยงปัญหาไฟล์ JSON กับข้อมูลใน DB คนละเวอร์ชัน
-- จัดการคำถามและฐานข้อมูลผ่าน Python CLI Tool (ใช้ `argparse` ใน stdlib)
+- จัดการคำถามและฐานข้อมูลผ่าน Python CLI Tool แบบ Standalone (`manage_db.py`, ใช้ Pure Python `print()` + `input()` ใน stdlib)
 
 ---
 
@@ -180,7 +180,55 @@ flowchart TD
 
 ---
 
-## 6. Edge Cases ที่ต้องรับมือ (และนำไปแตก Test Cases)
+## 6. Module & Function Contract Diagram (Mermaid)
+
+แผนภาพแสดงขอบเขตของแต่ละไฟล์ ชื่อฟังก์ชัน พารามิเตอร์ และค่าที่คืนกลับ (โดย `app/database/db.py` และ `manage_db.py` ต่างอ่าน `schema.sql` ร่วมกัน แต่ **ไม่มีการ import ข้ามกัน**)
+
+```mermaid
+classDiagram
+    class schema_sql["schema.sql"] {
+        <<DDL>>
+        question_sets
+        questions
+        choices
+        sessions
+        session_locked_questions
+        participants
+        responses
+        response_choices
+    }
+
+    class app_database_db["app/database/db.py"] {
+        <<module>>
+        +init_db(db_path: Path or str) Connection
+        +resolve_image_url(image_path: str or None, static_dir: Path, context_id: str) str or None
+    }
+
+    class manage_db["manage_db.py"] {
+        <<standalone module>>
+        +init_db(db_path: Path or str) Connection
+        +create_question_set(conn: Connection, set_id: str, name: str) None
+        +list_question_sets(conn: Connection) list~dict~
+        +add_question(conn: Connection, question_set_id: str, question_id: str, order_index: int, q_type: str, text: str, image_path: str or None, choices: list~dict~ or None) None
+        +add_choice(conn: Connection, question_id: str, choice_id: str, order_index: int, label: str, image_path: str or None) None
+        +list_questions(conn: Connection, question_set_id: str) list~dict~
+        +update_question_text(conn: Connection, question_id: str, text: str) None
+        +update_question_image(conn: Connection, question_id: str, image_path: str or None) None
+        +update_question_choices(conn: Connection, question_id: str, choices: list~dict~) None
+        +update_question_type(conn: Connection, question_id: str, new_type: str) None
+        +remove_question(conn: Connection, question_id: str) None
+        +switch_questions(conn: Connection, question_set_id: str, swap_spec: str) None
+        +export_session_json(conn: Connection, session_id: str, output_path: Path or str) dict
+        +run_cli(db_path: Path or str) None
+    }
+
+    app_database_db ..> schema_sql : reads DDL
+    manage_db ..> schema_sql : reads DDL
+```
+
+---
+
+## 7. Edge Cases ที่ต้องรับมือ (และนำไปแตก Test Cases)
 1. **เปิด Foreign Key จริง:** พยายามเพิ่ม `choice` หรือ `response` ด้วย `question_id` ที่ไม่มีอยู่จริงต้องถูก SQLite ปฏิเสธ (`IntegrityError`)
 2. **ประเภทคำถามไม่ถูกต้อง:** พยายามใส่ `type` อื่นนอกจาก `single_choice`, `multi_select`, `free_text` ต้องถูกปฏิเสธ
 3. **ข้อ `free_text` กับตัวเลือก:** ห้ามเพิ่ม `choice` เข้าไปในคำถามที่เป็น `free_text` และตอนดึงคำถามออกต้องได้ `choices: []` เสมอ
