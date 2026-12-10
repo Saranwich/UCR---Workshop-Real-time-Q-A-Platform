@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Big Screen — UCR Workshop</title>
+  <link rel="stylesheet" href="/assets/screen.css">
+</head>
+<body>
+  <main class="screen">
+    <header class="top">
+      <h1 id="title">UCR Workshop</h1>
+      <div class="meta">
+        <span id="participants-count">Participants: 0</span>
+        <span id="ws-status">Connecting...</span>
+      </div>
+    </header>
+
+    <section id="lobby-view" class="panel" hidden>
+      <h2>Scan QR Code to Join</h2>
+      <img id="qr-img" class="qr" alt="Join QR Code">
+      <p id="join-url" class="join-url"></p>
+      <p class="big-count">Joined: <strong id="lobby-count">0</strong></p>
+    </section>
+
+    <section id="question-view" class="panel" hidden>
+      <div class="q-header">
+        <span id="q-progress">Question 1 / 1</span>
+        <span id="answered-stat">Answered: 0 / 0</span>
+        <span id="lock-badge" class="badge" hidden>LOCKED</span>
+      </div>
+      <h2 id="q-text" class="q-text"></h2>
+      <img id="q-img" class="q-img" hidden alt="Question image">
+      <div id="results-container" class="results"></div>
+    </section>
+
+    <section id="ended-view" class="panel" hidden>
+      <h2>Workshop Ended</h2>
+      <p>Thank you for participating!</p>
+    </section>
+  </main>
+
+  <script src="/assets/screen.js"></script>
+</body>
+</html>
