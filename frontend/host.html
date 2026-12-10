@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Host Control Panel — UCR Workshop</title>
+  <link rel="stylesheet" href="/assets/host.css">
+</head>
+<body>
+  <main class="container">
+    <h1>Host Control Panel</h1>
+
+    <section class="card" id="setup-section">
+      <h2>1. Host PIN &amp; Session Setup</h2>
+      <div class="row">
+        <label>Host PIN <input type="password" id="host-pin" placeholder="e.g. 1234"></label>
+      </div>
+      <div class="grid-2">
+        <form id="create-form" class="box">
+          <h3>Create New Session</h3>
+          <label>Question Set ID <input type="text" id="question-set-id" placeholder="demo1" required></label>
+          <label>Title <input type="text" id="session-title" placeholder="UCR Workshop 19 Dec" required></label>
+          <button type="submit">Create Session</button>
+        </form>
+        <form id="load-form" class="box">
+          <h3>Connect Existing Session</h3>
+          <label>Session ID <input type="text" id="existing-session-id" placeholder="a1b2c3d4" required></label>
+          <button type="submit">Connect</button>
+        </form>
+      </div>
+      <p id="error-msg" class="error" hidden></p>
+    </section>
+
+    <section class="card" id="control-section" hidden>
+      <div class="header-row">
+        <div>
+          <h2 id="title-display">Session</h2>
+          <p class="meta">
+            Session ID: <strong id="sid-display"></strong> |
+            Status: <strong id="status-display"></strong> |
+            WS: <strong id="ws-status">Connecting...</strong>
+          </p>
+        </div>
+        <div class="links">
+          <a id="screen-link" target="_blank" rel="noopener">Open Big Screen</a>
+          <a id="participant-link" target="_blank" rel="noopener">Open Participant</a>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button id="btn-start" type="button">Start</button>
+        <button id="btn-prev" type="button">Prev</button>
+        <button id="btn-lock" type="button">Lock Question</button>
+        <button id="btn-next" type="button">Next</button>
+        <button id="btn-end" type="button" class="danger">End Session</button>
+      </div>
+
+      <div class="stats-bar">
+        <span>Participants: <strong id="total-participants">0</strong></span>
+        <span>Answered: <strong id="answered-count">0</strong></span>
+        <span>Question: <strong id="question-progress">-</strong></span>
+        <span id="lock-badge" class="badge" hidden>LOCKED</span>
+      </div>
+
+      <div id="question-box" class="box">
+        <p id="question-text">Waiting in LOBBY...</p>
+        <img id="question-img" class="q-img" hidden alt="Question image">
+        <div id="results-box"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/assets/host.js"></script>
+</body>
+</html>

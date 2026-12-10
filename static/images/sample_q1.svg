@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="240" viewBox="0 0 640 240">
+  <rect width="640" height="240" rx="12" fill="#eff6ff" stroke="#2563eb" stroke-width="4"/>
+  <text x="320" y="105" text-anchor="middle" font-family="system-ui, sans-serif" font-size="30" font-weight="700" fill="#1e3a8a">
+    UCR Workshop Smoke Test
+  </text>
+  <text x="320" y="150" text-anchor="middle" font-family="system-ui, sans-serif" font-size="20" fill="#1d4ed8">
+    Static Image Serving OK (/static/images/sample_q1.svg)
+  </text>
+</svg>
