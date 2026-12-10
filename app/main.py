@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
+from app.apis.pages import FRONTEND_DIR, router as pages_router
 from app.apis.participants import router as participants_router
 from app.apis.sessions import router as sessions_router
 from app.apis.ws import router as ws_router
@@ -30,6 +31,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(sessions_router)
     app.include_router(participants_router)
     app.include_router(ws_router)
+    app.include_router(pages_router)
+
+    if FRONTEND_DIR.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIR)), name="assets")
 
     if resolved_settings.static_dir.is_dir():
         app.mount("/static", StaticFiles(directory=str(resolved_settings.static_dir)), name="static")
