@@ -1,0 +1,182 @@
+"""Business logic and state machine rules for the Host-Paced Session Engine."""
+
+from datetime import datetime, timezone
+from pathlib import Path
+import sqlite3
+import uuid
+
+from app.database import session_repo
+from app.database.db import resolve_image_url
+from app.schemas.session import ChoiceResponse, QuestionResponse, SessionStateResponse
+
+STATUS_LOBBY = "LOBBY"
+STATUS_IN_PROGRESS = "IN_PROGRESS"
+STATUS_ENDED = "ENDED"
+
+
+class SessionError(Exception):
+    """Base domain exception for session engine operations."""
+
+
+class SessionNotFoundError(SessionError):
+    """Raised when a requested session ID does not exist."""
+
+
+class QuestionSetNotFoundError(SessionError):
+    """Raised when a requested question set ID does not exist."""
+
+
+class EmptyQuestionSetError(SessionError):
+    """Raised when attempting to start a session with zero questions."""
+
+
+class InvalidStateTransitionError(SessionError):
+    """Raised when an action violates the session state machine or bounds."""
+
+
+def _utc_now() -> str:
+    """Return current UTC timestamp in ISO-8601 format."""
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _require_session(conn: sqlite3.Connection, session_id: str) -> dict:
+    """Load a session or raise SessionNotFoundError."""
+    session = session_repo.get_session(conn, session_id)
+    if session is None:
+        raise SessionNotFoundError(f"Session '{session_id}' not found")
+    return session
+
+
+def _build_session_state(conn: sqlite3.Connection, session_id: str, static_dir: Path) -> SessionStateResponse:
+    """Assemble the canonical SessionStateResponse directly from SQLite."""
+    session = _require_session(conn, session_id)
+    questions = session_repo.list_questions_for_set(conn, session["question_set_id"])
+    locked_ids = session_repo.list_locked_question_ids(conn, session_id)
+
+    current_q_id = session["current_question_id"]
+    current_q_response: QuestionResponse | None = None
+    current_q_index: int | None = None
+
+    if current_q_id is not None:
+        for position, question in enumerate(questions, start=1):
+            if question["id"] == current_q_id:
+                current_q_index = position
+                raw_choices = session_repo.list_choices_for_question(conn, current_q_id)
+                choices = [
+                    ChoiceResponse(
+                        id=choice["id"],
+                        order_index=choice["order_index"],
+                        label=choice["label"],
+                        image_url=resolve_image_url(choice["image_path"], static_dir, f"{current_q_id}:{choice['id']}"),
+                    )
+                    for choice in raw_choices
+                ]
+                current_q_response = QuestionResponse(
+                    id=question["id"],
+                    order_index=question["order_index"],
+                    type=question["type"],
+                    text=question["text"],
+                    image_url=resolve_image_url(question["image_path"], static_dir, current_q_id),
+                    choices=choices,
+                )
+                break
+
+    return SessionStateResponse(
+        id=session["id"],
+        question_set_id=session["question_set_id"],
+        title=session["title"],
+        status=session["status"],
+        current_question_id=current_q_id,
+        current_question_index=current_q_index,
+        total_questions=len(questions),
+        is_current_question_locked=(current_q_id in locked_ids) if current_q_id is not None else False,
+        locked_question_ids=locked_ids,
+        current_question=current_q_response,
+        updated_at=session["updated_at"],
+    )
+
+
+def create_session(conn: sqlite3.Connection, question_set_id: str, title: str, static_dir: Path) -> SessionStateResponse:
+    """Create a new session in LOBBY state for an existing question set."""
+    if not session_repo.question_set_exists(conn, question_set_id):
+        raise QuestionSetNotFoundError(f"Question set '{question_set_id}' not found")
+
+    session_id = uuid.uuid4().hex[:8]
+    session_repo.create_session(conn, session_id, question_set_id, title, _utc_now())
+    return _build_session_state(conn, session_id, static_dir)
+
+
+def get_session_state(conn: sqlite3.Connection, session_id: str, static_dir: Path) -> SessionStateResponse:
+    """Read the current persisted state of a session."""
+    return _build_session_state(conn, session_id, static_dir)
+
+
+def start_session(conn: sqlite3.Connection, session_id: str, static_dir: Path) -> SessionStateResponse:
+    """Transition a session from LOBBY to IN_PROGRESS on its first question."""
+    session = _require_session(conn, session_id)
+    if session["status"] != STATUS_LOBBY:
+        raise InvalidStateTransitionError(f"Cannot start session from status '{session['status']}'")
+
+    questions = session_repo.list_questions_for_set(conn, session["question_set_id"])
+    if not questions:
+        raise EmptyQuestionSetError(f"Question set '{session['question_set_id']}' has no questions")
+
+    session_repo.update_session_state(conn, session_id, STATUS_IN_PROGRESS, questions[0]["id"], _utc_now())
+    return _build_session_state(conn, session_id, static_dir)
+
+
+def _step_question(conn: sqlite3.Connection, session_id: str, static_dir: Path, delta: int) -> SessionStateResponse:
+    """Move current_question_id forward (+1) or backward (-1) within IN_PROGRESS."""
+    session = _require_session(conn, session_id)
+    if session["status"] != STATUS_IN_PROGRESS:
+        raise InvalidStateTransitionError(f"Cannot change question while session is '{session['status']}'")
+
+    questions = session_repo.list_questions_for_set(conn, session["question_set_id"])
+    question_ids = [q["id"] for q in questions]
+    current_q_id = session["current_question_id"]
+    if current_q_id not in question_ids:
+        raise InvalidStateTransitionError("Session has no valid current question")
+
+    target_idx = question_ids.index(current_q_id) + delta
+    if target_idx < 0:
+        raise InvalidStateTransitionError("Already at the first question")
+    if target_idx >= len(question_ids):
+        raise InvalidStateTransitionError("Already at the last question; call /end to finish the session")
+
+    session_repo.update_session_state(conn, session_id, STATUS_IN_PROGRESS, question_ids[target_idx], _utc_now())
+    return _build_session_state(conn, session_id, static_dir)
+
+
+def next_question(conn: sqlite3.Connection, session_id: str, static_dir: Path) -> SessionStateResponse:
+    """Advance to the next question in an IN_PROGRESS session."""
+    return _step_question(conn, session_id, static_dir, delta=1)
+
+
+def prev_question(conn: sqlite3.Connection, session_id: str, static_dir: Path) -> SessionStateResponse:
+    """Move back to the previous question in an IN_PROGRESS session (locked questions remain locked)."""
+    return _step_question(conn, session_id, static_dir, delta=-1)
+
+
+def lock_current_question(conn: sqlite3.Connection, session_id: str, static_dir: Path) -> SessionStateResponse:
+    """Permanently lock the current question (idempotent)."""
+    session = _require_session(conn, session_id)
+    if session["status"] != STATUS_IN_PROGRESS:
+        raise InvalidStateTransitionError(f"Cannot lock question while session is '{session['status']}'")
+
+    current_q_id = session["current_question_id"]
+    if current_q_id is None:
+        raise InvalidStateTransitionError("Session has no active question to lock")
+
+    session_repo.lock_question(conn, session_id, current_q_id, _utc_now())
+    return _build_session_state(conn, session_id, static_dir)
+
+
+def end_session(conn: sqlite3.Connection, session_id: str, static_dir: Path) -> SessionStateResponse:
+    """Transition a session from LOBBY or IN_PROGRESS to terminal ENDED state."""
+    session = _require_session(conn, session_id)
+    if session["status"] == STATUS_ENDED:
+        raise InvalidStateTransitionError("Session is already ENDED")
+
+    session_repo.update_session_state(conn, session_id, STATUS_ENDED, session["current_question_id"], _utc_now())
+    return _build_session_state(conn, session_id, static_dir)
+
