@@ -9,6 +9,7 @@ from manage_db import (
     add_question,
     create_question_set,
     export_session_json,
+    import_question_set_from_json,
     init_db,
     list_question_sets,
     list_questions,
@@ -351,3 +352,41 @@ def test_cli_menu_flow_smoke(tmp_path: Path, monkeypatch, capsys):
 
     output = capsys.readouterr().out
     assert "Demo Set" in output
+
+
+def test_import_question_set_from_sample_json(cli_db_conn):
+    sample_path = Path(__file__).resolve().parents[1] / "samples" / "smoke_test_set.json"
+    set_id = import_question_set_from_json(cli_db_conn, sample_path)
+    assert set_id == "smoke_test"
+
+    questions = list_questions(cli_db_conn, set_id)
+    assert len(questions) == 3
+    assert questions[0]["image_path"] == "images/sample_q1.svg"
+    assert len(questions[0]["choices"]) == 3
+    assert questions[1]["type"] == "multi_select"
+    assert questions[2]["type"] == "free_text"
+
+    sample_img = Path(__file__).resolve().parents[1] / "static" / "images" / "sample_q1.svg"
+    assert sample_img.is_file()
+
+
+def test_import_question_set_rolls_back_atomically_on_invalid_question(cli_db_conn, tmp_path: Path):
+    bad_file = tmp_path / "bad_set.json"
+    bad_file.write_text(
+        json.dumps(
+            {
+                "id": "broken_set",
+                "name": "Broken",
+                "questions": [
+                    {"id": "ok_q1", "order_index": 1, "type": "free_text", "text": "Valid"},
+                    {"id": "bad_q2", "order_index": 2, "type": "invalid_type", "text": "Boom"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError, match="Invalid question type"):
+        import_question_set_from_json(cli_db_conn, bad_file)
+
+    assert list_question_sets(cli_db_conn) == []

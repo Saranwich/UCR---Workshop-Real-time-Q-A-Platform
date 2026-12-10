@@ -10,6 +10,7 @@ RUN uv sync --frozen --no-install-project
 
 COPY app ./app
 COPY frontend ./frontend
+COPY samples ./samples
 COPY schema.sql manage_db.py ./
 
 RUN mkdir -p /app/data /app/static

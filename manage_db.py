@@ -1,7 +1,9 @@
 """Standalone CLI & database management tool (zero dependency on app/)."""
 
+import argparse
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import sqlite3
 
@@ -454,6 +456,65 @@ def _run_set_menu(conn: sqlite3.Connection, qset: dict) -> None:
             print(f"Error: {exc}")
 
 
+def import_question_set_from_json(conn: sqlite3.Connection, json_path: Path | str) -> str:
+    """Atomically import a question set, questions, and choices from a JSON file."""
+    raw = json.loads(Path(json_path).read_text(encoding="utf-8"))
+    set_id = str(raw.get("id", "")).strip()
+    name = str(raw.get("name", "")).strip()
+    questions = raw.get("questions", [])
+
+    if not set_id or not name:
+        raise ValueError("JSON must include non-empty 'id' and 'name'")
+    if not isinstance(questions, list) or not questions:
+        raise ValueError("JSON must include a non-empty 'questions' list")
+
+    with conn:
+        conn.execute(
+            "INSERT INTO question_sets (id, name, created_at) VALUES (?, ?, ?);",
+            (set_id, name, _utc_now()),
+        )
+        for default_order, q in enumerate(questions, start=1):
+            q_id = str(q.get("id", "")).strip()
+            q_type = str(q.get("type", "")).strip()
+            text = str(q.get("text", "")).strip()
+            order_index = int(q.get("order_index", default_order))
+            image_path = q.get("image_path") or None
+            raw_choices = q.get("choices") or []
+            choices = [
+                {
+                    "id": str(c.get("id", "")).strip(),
+                    "label": str(c.get("label", "")).strip(),
+                    "order_index": int(c.get("order_index", idx)),
+                    "image_path": c.get("image_path") or None,
+                }
+                for idx, c in enumerate(raw_choices, start=1)
+            ]
+
+            if not q_id or not text:
+                raise ValueError("Each question must have non-empty 'id' and 'text'")
+            if q_type not in VALID_QUESTION_TYPES:
+                raise ValueError(f"Invalid question type '{q_type}'. Must be one of {VALID_QUESTION_TYPES}")
+            _validate_choices_payload(q_type, choices)
+
+            conn.execute(
+                """
+                INSERT INTO questions (id, question_set_id, order_index, type, text, image_path)
+                VALUES (?, ?, ?, ?, ?, ?);
+                """,
+                (q_id, set_id, order_index, q_type, text, image_path),
+            )
+            for choice in choices:
+                conn.execute(
+                    """
+                    INSERT INTO choices (question_id, id, order_index, label, image_path)
+                    VALUES (?, ?, ?, ?, ?);
+                    """,
+                    (q_id, choice["id"], choice["order_index"], choice["label"], choice["image_path"]),
+                )
+
+    return set_id
+
+
 def run_cli(db_path: Path | str) -> None:
     """Run the 3-level interactive CLI menu."""
     conn = init_db(db_path)
@@ -465,6 +526,7 @@ def run_cli(db_path: Path | str) -> None:
             for idx, qset in enumerate(sets, start=1):
                 print(f"  {idx}. {qset['name']} ({qset['id']})")
             print("  a. Create new Question Set")
+            print("  i. Import Question Set from JSON")
             print("  e. Export Session JSON")
             cmd = input("Select option: ").strip()
 
@@ -477,6 +539,10 @@ def run_cli(db_path: Path | str) -> None:
                     name = input("Set Name: ").strip()
                     create_question_set(conn, set_id, name)
                     print(f"Created question set '{name}' ({set_id}).")
+                elif cmd.lower() == "i":
+                    json_path = input("JSON file path (e.g. samples/smoke_test_set.json): ").strip()
+                    imported_id = import_question_set_from_json(conn, json_path)
+                    print(f"Imported question set '{imported_id}' from {json_path}.")
                 elif cmd.lower() == "e":
                     sess_id = input("Session ID to export: ").strip()
                     out_path = input("Output JSON path: ").strip()
@@ -486,11 +552,29 @@ def run_cli(db_path: Path | str) -> None:
                     _run_set_menu(conn, sets[int(cmd) - 1])
                 else:
                     print("Invalid option.")
-            except (ValueError, sqlite3.Error) as exc:
+            except (ValueError, sqlite3.Error, OSError, json.JSONDecodeError) as exc:
                 print(f"Error: {exc}")
     finally:
         conn.close()
 
 
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Manage UCR Workshop SQLite question sets and exports.")
+    parser.add_argument("--db", default=os.getenv("DB_PATH", str(DEFAULT_DB_PATH)), help="Path to SQLite DB file")
+    parser.add_argument("--import", dest="import_path", help="Import a question set from a JSON file and exit")
+    args = parser.parse_args()
+
+    if args.import_path:
+        conn = init_db(args.db)
+        try:
+            set_id = import_question_set_from_json(conn, args.import_path)
+            print(f"Imported question set '{set_id}' into {args.db}.")
+        finally:
+            conn.close()
+        return
+
+    run_cli(args.db)
+
+
 if __name__ == "__main__":
-    run_cli(DEFAULT_DB_PATH)
+    main()

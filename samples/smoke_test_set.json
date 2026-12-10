@@ -1,0 +1,39 @@
+{
+  "id": "smoke_test",
+  "name": "EC2 Smoke Test Question Set",
+  "questions": [
+    {
+      "id": "smoke_q1",
+      "order_index": 1,
+      "type": "single_choice",
+      "text": "คุณเห็นรูปภาพด้านบนชัดไหม และระบบตอบสนองเร็วแค่ไหน?",
+      "image_path": "images/sample_q1.svg",
+      "choices": [
+        { "id": "c1", "label": "เห็นรูปชัด โหลดเร็วมาก" },
+        { "id": "c2", "label": "เห็นรูปชัด โหลดปกติ" },
+        { "id": "c3", "label": "ไม่เห็นรูปภาพ" }
+      ]
+    },
+    {
+      "id": "smoke_q2",
+      "order_index": 2,
+      "type": "multi_select",
+      "text": "ฟีเจอร์ไหนที่อยากให้โฟกัสใน Workshop 19 Dec? (เลือกได้หลายข้อ)",
+      "image_path": null,
+      "choices": [
+        { "id": "m1", "label": "Real-time Sync" },
+        { "id": "m2", "label": "Anti-Bias Flow" },
+        { "id": "m3", "label": "Big Screen Visualization" },
+        { "id": "m4", "label": "Data Export" }
+      ]
+    },
+    {
+      "id": "smoke_q3",
+      "order_index": 3,
+      "type": "free_text",
+      "text": "ลองพิมพ์ข้อความสั้นๆ เพื่อทดสอบข้อแบบ Free Text บน Big Screen",
+      "image_path": null,
+      "choices": []
+    }
+  ]
+}
