@@ -5,8 +5,10 @@ import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.apis.sessions import get_settings
+from app.apis.ws import get_ws_manager
 from app.config import Settings
 from app.database.db import get_db
+from app.realtime.manager import ConnectionManager, EVENT_STATS_UPDATED, STATS_ROLES
 from app.schemas.participant import (
     JoinSessionRequest,
     ParticipantResponse,
@@ -14,7 +16,7 @@ from app.schemas.participant import (
     SubmitResponseRequest,
     SubmitResponseResult,
 )
-from app.services import participant_service
+from app.services import participant_service, stats_service
 from app.services.participant_service import (
     InvalidResponsePayloadError,
     ParticipantNotFoundError,
@@ -37,12 +39,15 @@ def _handle_domain_error(exc: Exception) -> HTTPException:
 
 
 @router.post("/{session_id}/join", response_model=ParticipantResponse, status_code=status.HTTP_201_CREATED)
-def join_session_endpoint(session_id: str, payload: JoinSessionRequest, conn: sqlite3.Connection = Depends(get_db)) -> ParticipantResponse:
+async def join_session_endpoint(session_id: str, payload: JoinSessionRequest, conn: sqlite3.Connection = Depends(get_db), ws_manager: ConnectionManager = Depends(get_ws_manager)) -> ParticipantResponse:
     """Register an anonymous participant in a workshop session."""
     try:
-        return participant_service.join_session(conn, session_id, payload.age)
+        participant = participant_service.join_session(conn, session_id, payload.age)
     except (SessionNotFoundError, ResponseNotAllowedError) as exc:
         raise _handle_domain_error(exc) from exc
+    stats = stats_service.build_session_stats(conn, session_id)
+    await ws_manager.broadcast_to_roles(session_id, STATS_ROLES, EVENT_STATS_UPDATED, stats.model_dump())
+    return participant
 
 
 @router.get("/{session_id}/participants/{participant_id}", response_model=ParticipantStateResponse)
@@ -55,10 +60,10 @@ def get_participant_state_endpoint(session_id: str, participant_id: str, conn: s
 
 
 @router.put("/{session_id}/responses", response_model=SubmitResponseResult)
-def submit_response_endpoint(session_id: str, payload: SubmitResponseRequest, conn: sqlite3.Connection = Depends(get_db)) -> SubmitResponseResult:
+async def submit_response_endpoint(session_id: str, payload: SubmitResponseRequest, conn: sqlite3.Connection = Depends(get_db), ws_manager: ConnectionManager = Depends(get_ws_manager)) -> SubmitResponseResult:
     """Submit, overwrite, or clear the participant's response for the current unlocked question."""
     try:
-        return participant_service.submit_response(
+        result = participant_service.submit_response(
             conn,
             session_id,
             payload.participant_id,
@@ -68,3 +73,6 @@ def submit_response_endpoint(session_id: str, payload: SubmitResponseRequest, co
         )
     except (SessionNotFoundError, ParticipantNotFoundError, ResponseNotAllowedError, InvalidResponsePayloadError) as exc:
         raise _handle_domain_error(exc) from exc
+    stats = stats_service.build_session_stats(conn, session_id)
+    await ws_manager.broadcast_to_roles(session_id, STATS_ROLES, EVENT_STATS_UPDATED, stats.model_dump())
+    return result

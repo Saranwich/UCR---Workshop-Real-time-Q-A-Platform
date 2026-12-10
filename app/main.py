@@ -8,8 +8,10 @@ from fastapi.staticfiles import StaticFiles
 
 from app.apis.participants import router as participants_router
 from app.apis.sessions import router as sessions_router
+from app.apis.ws import router as ws_router
 from app.config import Settings, load_settings
 from app.database.db import init_db
+from app.realtime.manager import ConnectionManager
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -24,8 +26,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(title="UCR Workshop Real-time Q&A Platform", lifespan=lifespan)
     app.state.settings = resolved_settings
+    app.state.ws_manager = ConnectionManager()
     app.include_router(sessions_router)
     app.include_router(participants_router)
+    app.include_router(ws_router)
 
     if resolved_settings.static_dir.is_dir():
         app.mount("/static", StaticFiles(directory=str(resolved_settings.static_dir)), name="static")

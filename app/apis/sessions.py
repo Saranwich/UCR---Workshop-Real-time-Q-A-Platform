@@ -5,10 +5,12 @@ import sqlite3
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 
+from app.apis.ws import get_ws_manager
 from app.config import Settings
 from app.database.db import get_db
+from app.realtime.manager import ALL_ROLES, ConnectionManager, EVENT_SESSION_UPDATED, EVENT_STATS_UPDATED, STATS_ROLES
 from app.schemas.session import CreateSessionRequest, SessionStateResponse
-from app.services import session_service
+from app.services import session_service, stats_service
 from app.services.session_service import (
     EmptyQuestionSetError,
     InvalidStateTransitionError,
@@ -67,46 +69,63 @@ def get_session_endpoint(session_id: str, conn: sqlite3.Connection = Depends(get
         raise _handle_domain_error(exc) from exc
 
 
+async def _broadcast_session_and_stats(ws_manager: ConnectionManager, conn: sqlite3.Connection, state: SessionStateResponse) -> None:
+    """Broadcast updated session state to all roles and updated stats to host and screen."""
+    await ws_manager.broadcast_to_roles(state.id, ALL_ROLES, EVENT_SESSION_UPDATED, state.model_dump())
+    stats = stats_service.build_session_stats(conn, state.id)
+    await ws_manager.broadcast_to_roles(state.id, STATS_ROLES, EVENT_STATS_UPDATED, stats.model_dump())
+
+
 @router.post("/{session_id}/start", response_model=SessionStateResponse, dependencies=[Depends(require_host_pin)])
-def start_session_endpoint(session_id: str, conn: sqlite3.Connection = Depends(get_db), settings: Settings = Depends(get_settings)) -> SessionStateResponse:
+async def start_session_endpoint(session_id: str, conn: sqlite3.Connection = Depends(get_db), settings: Settings = Depends(get_settings), ws_manager: ConnectionManager = Depends(get_ws_manager)) -> SessionStateResponse:
     """Start a LOBBY session and point to its first question."""
     try:
-        return session_service.start_session(conn, session_id, settings.static_dir)
+        state = session_service.start_session(conn, session_id, settings.static_dir)
     except (SessionNotFoundError, EmptyQuestionSetError, InvalidStateTransitionError) as exc:
         raise _handle_domain_error(exc) from exc
+    await _broadcast_session_and_stats(ws_manager, conn, state)
+    return state
 
 
 @router.post("/{session_id}/next", response_model=SessionStateResponse, dependencies=[Depends(require_host_pin)])
-def next_question_endpoint(session_id: str, conn: sqlite3.Connection = Depends(get_db), settings: Settings = Depends(get_settings)) -> SessionStateResponse:
+async def next_question_endpoint(session_id: str, conn: sqlite3.Connection = Depends(get_db), settings: Settings = Depends(get_settings), ws_manager: ConnectionManager = Depends(get_ws_manager)) -> SessionStateResponse:
     """Advance to the next question."""
     try:
-        return session_service.next_question(conn, session_id, settings.static_dir)
+        state = session_service.next_question(conn, session_id, settings.static_dir)
     except (SessionNotFoundError, InvalidStateTransitionError) as exc:
         raise _handle_domain_error(exc) from exc
+    await _broadcast_session_and_stats(ws_manager, conn, state)
+    return state
 
 
 @router.post("/{session_id}/prev", response_model=SessionStateResponse, dependencies=[Depends(require_host_pin)])
-def prev_question_endpoint(session_id: str, conn: sqlite3.Connection = Depends(get_db), settings: Settings = Depends(get_settings)) -> SessionStateResponse:
+async def prev_question_endpoint(session_id: str, conn: sqlite3.Connection = Depends(get_db), settings: Settings = Depends(get_settings), ws_manager: ConnectionManager = Depends(get_ws_manager)) -> SessionStateResponse:
     """Move back to the previous question (locked questions remain locked)."""
     try:
-        return session_service.prev_question(conn, session_id, settings.static_dir)
+        state = session_service.prev_question(conn, session_id, settings.static_dir)
     except (SessionNotFoundError, InvalidStateTransitionError) as exc:
         raise _handle_domain_error(exc) from exc
+    await _broadcast_session_and_stats(ws_manager, conn, state)
+    return state
 
 
 @router.post("/{session_id}/lock", response_model=SessionStateResponse, dependencies=[Depends(require_host_pin)])
-def lock_question_endpoint(session_id: str, conn: sqlite3.Connection = Depends(get_db), settings: Settings = Depends(get_settings)) -> SessionStateResponse:
+async def lock_question_endpoint(session_id: str, conn: sqlite3.Connection = Depends(get_db), settings: Settings = Depends(get_settings), ws_manager: ConnectionManager = Depends(get_ws_manager)) -> SessionStateResponse:
     """Permanently lock the current question (idempotent)."""
     try:
-        return session_service.lock_current_question(conn, session_id, settings.static_dir)
+        state = session_service.lock_current_question(conn, session_id, settings.static_dir)
     except (SessionNotFoundError, InvalidStateTransitionError) as exc:
         raise _handle_domain_error(exc) from exc
+    await _broadcast_session_and_stats(ws_manager, conn, state)
+    return state
 
 
 @router.post("/{session_id}/end", response_model=SessionStateResponse, dependencies=[Depends(require_host_pin)])
-def end_session_endpoint(session_id: str, conn: sqlite3.Connection = Depends(get_db), settings: Settings = Depends(get_settings)) -> SessionStateResponse:
+async def end_session_endpoint(session_id: str, conn: sqlite3.Connection = Depends(get_db), settings: Settings = Depends(get_settings), ws_manager: ConnectionManager = Depends(get_ws_manager)) -> SessionStateResponse:
     """End the session permanently."""
     try:
-        return session_service.end_session(conn, session_id, settings.static_dir)
+        state = session_service.end_session(conn, session_id, settings.static_dir)
     except (SessionNotFoundError, InvalidStateTransitionError) as exc:
         raise _handle_domain_error(exc) from exc
+    await _broadcast_session_and_stats(ws_manager, conn, state)
+    return state
