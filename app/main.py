@@ -1,0 +1,31 @@
+"""FastAPI application factory for UCR Workshop Real-time Q&A Platform."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+
+from app.apis.sessions import router as sessions_router
+from app.config import Settings, load_settings
+from app.database.db import init_db
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Create and configure the FastAPI application instance."""
+    resolved_settings = settings if settings is not None else load_settings()
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        conn = init_db(resolved_settings.db_path)
+        conn.close()
+        yield
+
+    app = FastAPI(title="UCR Workshop Real-time Q&A Platform", lifespan=lifespan)
+    app.state.settings = resolved_settings
+    app.include_router(sessions_router)
+
+    if resolved_settings.static_dir.is_dir():
+        app.mount("/static", StaticFiles(directory=str(resolved_settings.static_dir)), name="static")
+
+    return app
