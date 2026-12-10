@@ -33,6 +33,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ws_router)
     app.include_router(pages_router)
 
+    @app.get("/health", tags=["system"])
+    def health_check() -> dict[str, str]:
+        """Lightweight liveness probe for Docker and EC2 monitoring."""
+        return {"status": "ok"}
+
     if FRONTEND_DIR.is_dir():
         app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIR)), name="assets")
 
