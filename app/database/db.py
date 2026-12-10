@@ -3,6 +3,8 @@
 import logging
 from pathlib import Path
 import sqlite3
+from fastapi import Request
+from collections.abc import Iterator
 
 logger = logging.getLogger(__name__)
 
@@ -38,3 +40,20 @@ def resolve_image_url(image_path: str | None, static_dir: Path, context_id: str 
 
     logger.warning("Missing image for %s: %s", context_id or "unknown", image_path)
     return None
+
+def open_connection(db_path: Path | str) -> sqlite3.Connection:
+    """Open a per-request SQLite connection with Row factory and safety PRAGMAs."""
+    conn = sqlite3.connect(db_path, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON;")
+    conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS};")
+    return conn
+
+
+def get_db(request: Request) -> Iterator[sqlite3.Connection]:
+    """Yield a per-request SQLite connection and guarantee closure."""
+    conn = open_connection(request.app.state.settings.db_path)
+    try:
+        yield conn
+    finally:
+        conn.close()
