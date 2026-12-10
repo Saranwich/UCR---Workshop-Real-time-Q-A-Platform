@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Participant — UCR Workshop</title>
+  <link rel="stylesheet" href="/assets/participant.css">
+</head>
+<body>
+  <main class="container">
+    <header class="top-bar">
+      <h1 id="session-title">Workshop Q&amp;A</h1>
+      <span id="conn-status" class="status-text">Offline</span>
+    </header>
+
+    <section class="card" id="join-section" hidden>
+      <h2>เข้าร่วมกิจกรรม</h2>
+      <p>ระบบไม่เก็บชื่อหรือข้อมูลระบุตัวตน กรอกแค่อายุเพื่อเริ่มครับ</p>
+      <form id="join-form">
+        <label>อายุ (1–119)
+          <input type="number" id="age-input" min="1" max="119" required inputmode="numeric">
+        </label>
+        <button type="submit">Join Workshop</button>
+      </form>
+      <p id="join-error" class="error" hidden></p>
+    </section>
+
+    <section class="card" id="lobby-section" hidden>
+      <h2>อยู่ในห้องรอ (LOBBY)</h2>
+      <p>รอผู้จัดกดเริ่มคำถามข้อแรก...</p>
+    </section>
+
+    <section class="card" id="question-section" hidden>
+      <div class="q-meta">
+        <span id="q-progress">Question 1 / 1</span>
+        <span id="q-locked-badge" class="badge" hidden>LOCKED</span>
+      </div>
+      <h2 id="q-text"></h2>
+      <img id="q-img" class="q-img" hidden alt="Question image">
+
+      <form id="answer-form">
+        <div id="choices-container"></div>
+        <div id="text-container" hidden>
+          <textarea id="free-text-input" rows="4" placeholder="พิมพ์คำตอบของคุณที่นี่..."></textarea>
+        </div>
+        <div class="actions">
+          <button type="submit" id="btn-submit">ส่งคำตอบ</button>
+          <button type="button" id="btn-clear" class="secondary">ล้างคำตอบ</button>
+        </div>
+      </form>
+      <p id="answer-feedback" class="feedback" hidden></p>
+      <p id="answer-error" class="error" hidden></p>
+    </section>
+
+    <section class="card" id="ended-section" hidden>
+      <h2>จบกิจกรรมแล้ว</h2>
+      <p>ขอบคุณที่เข้าร่วมเวิร์กชอปครับ</p>
+    </section>
+  </main>
+
+  <script src="/assets/participant.js"></script>
+</body>
+</html>
