@@ -82,6 +82,14 @@ In the import JSON a scene step has `type: "scene"`, a title in `text`, and a `u
 
 Main questions and scene steps are numbered together ("ขั้นที่ 3 / 16"); the summary numbers question steps only. Existing databases get `questions.scene_url` and `sessions.group_code` on startup.
 
+## Combined Summary
+
+When the groups meet at the end, open `/combined?sessions=<id>,<id>,<id>` (the host panel's **สรุปรวมทุกกลุ่ม** form builds it and remembers each group's latest session on that machine). Only the sessions in the link appear, so practice sessions never leak in.
+
+- The two resident groups (`lf`, `krt`) share a lineup: each revealed question appears once with both groups' results side by side. A question one group has not revealed shows "ยังไม่เปิดผลข้อนี้" in its column.
+- The agency session, and any other session in the link, follows in its own section.
+- It is built from each session's `/summary`, so the big-screen rules apply: locked questions only, small follow-ups without numbers.
+
 ## Running Tests & 40-User Concurrency Check
 
 - **Automated test suite (T1–T6):**
