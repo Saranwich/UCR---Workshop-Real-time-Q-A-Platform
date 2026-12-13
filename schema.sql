@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS questions (
     image_path TEXT,
     -- NULL = main question the host steps through; otherwise a follow-up shown only to
     -- participants whose answer to this parent includes one of its trigger choices.
-    -- Older databases get this column from migrate_schema() in app/database/db.py and manage_db.py.
+    -- Older databases get this column from schema_migrate.py.
     parent_question_id TEXT REFERENCES questions(id),
     UNIQUE (question_set_id, order_index),
     FOREIGN KEY (question_set_id) REFERENCES question_sets(id)
@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS questions (
 CREATE TABLE IF NOT EXISTS choices (
     question_id TEXT NOT NULL,
     id TEXT NOT NULL,
-    order_index INTEGER NOT NULL CHECK (order_index BETWEEN 1 AND 4),
+    order_index INTEGER NOT NULL CHECK (order_index BETWEEN 1 AND 6),
     label TEXT NOT NULL,
     image_path TEXT,
     PRIMARY KEY (question_id, id),

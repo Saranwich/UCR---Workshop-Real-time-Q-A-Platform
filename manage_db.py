@@ -7,11 +7,13 @@ import os
 from pathlib import Path
 import sqlite3
 
+import schema_migrate
+
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 DEFAULT_DB_PATH = Path(__file__).resolve().parent / "data" / "workshop.db"
 BUSY_TIMEOUT_MS = 5000
 VALID_QUESTION_TYPES = ("single_choice", "multi_select", "free_text")
-MAX_CHOICES = 4
+MAX_CHOICES = 6
 
 
 def _utc_now() -> str:
@@ -29,16 +31,8 @@ def init_db(db_path: Path | str) -> sqlite3.Connection:
     conn.execute("PRAGMA foreign_keys = ON;")
     conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS};")
     conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
-    migrate_schema(conn)
+    schema_migrate.migrate(conn)
     return conn
-
-
-def migrate_schema(conn: sqlite3.Connection) -> None:
-    """Add columns introduced after a database was created (CREATE TABLE IF NOT EXISTS skips them)."""
-    columns = {row[1] for row in conn.execute("PRAGMA table_info(questions);")}
-    if "parent_question_id" not in columns:
-        with conn:
-            conn.execute("ALTER TABLE questions ADD COLUMN parent_question_id TEXT REFERENCES questions(id);")
 
 
 def create_question_set(conn: sqlite3.Connection, set_id: str, name: str) -> None:
@@ -75,7 +69,7 @@ def _validate_choices_payload(q_type: str, choices: list[dict]) -> None:
 
 
 def add_question(conn: sqlite3.Connection, question_set_id: str, question_id: str, order_index: int, q_type: str, text: str, image_path: str | None = None, choices: list[dict] | None = None) -> None:
-    """Insert a question and optional choices (1-4 for choice types, 0 for free_text)."""
+    """Insert a question and optional choices (1-6 for choice types, 0 for free_text)."""
     if q_type not in VALID_QUESTION_TYPES:
         raise ValueError(f"Invalid question type: {q_type}")
 
@@ -101,7 +95,7 @@ def add_question(conn: sqlite3.Connection, question_set_id: str, question_id: st
 
 
 def add_choice(conn: sqlite3.Connection, question_id: str, choice_id: str, order_index: int, label: str, image_path: str | None = None) -> None:
-    """Add a single choice to a non-free_text question (max 4 choices)."""
+    """Add a single choice to a non-free_text question (max 6 choices)."""
     row = conn.execute("SELECT type FROM questions WHERE id = ?;", (question_id,)).fetchone()
     if row is None:
         raise ValueError(f"Question '{question_id}' not found")
@@ -192,7 +186,7 @@ def update_question_image(conn: sqlite3.Connection, question_id: str, image_path
 
 
 def update_question_choices(conn: sqlite3.Connection, question_id: str, choices: list[dict]) -> None:
-    """Replace choices of a non-free_text question (1-4 choices)."""
+    """Replace choices of a non-free_text question (1-6 choices)."""
     row = conn.execute("SELECT type FROM questions WHERE id = ?;", (question_id,)).fetchone()
     if row is None:
         raise ValueError(f"Question '{question_id}' not found")
