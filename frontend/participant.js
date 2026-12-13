@@ -16,6 +16,8 @@
   const questionSection = document.getElementById("question-section");
   const endedSection = document.getElementById("ended-section");
   const waitSection = document.getElementById("wait-section");
+  const sceneSection = document.getElementById("scene-section");
+  const sceneTitle = document.getElementById("scene-title");
   const btnBack = document.getElementById("btn-back");
   const btnEdit = document.getElementById("btn-edit");
 
@@ -48,6 +50,7 @@
     lobbySection.hidden = section !== lobbySection;
     questionSection.hidden = section !== questionSection;
     waitSection.hidden = section !== waitSection;
+    sceneSection.hidden = section !== sceneSection;
     endedSection.hidden = section !== endedSection;
   }
 
@@ -98,7 +101,8 @@
   function renderStep(state) {
     if (stepQuestionId !== state.current_question.id) {
       stepQuestionId = state.current_question.id;
-      stepIndex = nextOpenStep(0);
+      // Back on a revealed question (the host jumped back): show my answer, read-only.
+      stepIndex = state.is_current_question_locked ? 0 : nextOpenStep(0);
     }
     if (stepIndex === -1) {
       showOnly(waitSection);
@@ -114,7 +118,7 @@
 
   function renderQuestion(state, q, myResponse) {
     qProgress.textContent = q.id === state.current_question.id
-      ? `Question ${state.current_question_index} / ${state.total_questions}`
+      ? `ขั้นที่ ${state.current_question_index} / ${state.total_questions}`
       : `คำถามต่อจากข้อ ${state.current_question_index}`;
     qText.textContent = q.text;
 
@@ -185,6 +189,13 @@
     if (state.status === "ENDED") {
       renderedQuestionId = null;
       showOnly(endedSection);
+      return;
+    }
+    if (state.current_question && state.current_question.type === "scene") {
+      renderedQuestionId = null;
+      stepQuestionId = state.current_question.id;
+      sceneTitle.textContent = state.current_question.text;
+      showOnly(sceneSection);
       return;
     }
     if (state.current_question) {

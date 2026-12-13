@@ -20,6 +20,14 @@
           <h3>Create New Session</h3>
           <label>Question Set ID <input type="text" id="question-set-id" placeholder="demo1" required></label>
           <label>Title <input type="text" id="session-title" placeholder="UCR Workshop 19 Dec" required></label>
+          <label>กลุ่ม
+            <select id="session-group">
+              <option value="">ซ้อม (ไม่ระบุกลุ่ม)</option>
+              <option value="lf">หลังแฟลตร่วมพัฒนา (lf)</option>
+              <option value="krt">คนรักถิ่น (krt)</option>
+              <option value="agency">หน่วยงาน (agency)</option>
+            </select>
+          </label>
           <button type="submit">Create Session</button>
         </form>
         <form id="load-form" class="box">
@@ -37,6 +45,7 @@
           <h2 id="title-display">Session</h2>
           <p class="meta">
             Session ID: <strong id="sid-display"></strong> |
+            กลุ่ม: <strong id="group-display">-</strong> |
             Status: <strong id="status-display"></strong> |
             WS: <strong id="ws-status">Connecting...</strong>
           </p>
@@ -53,6 +62,7 @@
         <button id="btn-lock" type="button" title="ปิดรับคำตอบข้อนี้ แล้วขึ้นผลบนจอใหญ่">Lock &amp; Reveal</button>
         <button id="btn-next" type="button">Next</button>
         <button id="btn-end" type="button" class="danger">End Session</button>
+        <button id="btn-return" type="button" class="return" hidden></button>
       </div>
 
       <div class="stats-bar">
@@ -60,7 +70,7 @@
         <span>Answered: <strong id="answered-count">0</strong></span>
         <span>ตอบครบทั้งข้อ (รวมคำถามต่อ): <strong id="complete-count">0</strong></span>
         <span id="complete-badge" class="badge" hidden></span>
-        <span>Question: <strong id="question-progress">-</strong></span>
+        <span>ขั้นที่: <strong id="question-progress">-</strong></span>
         <span id="lock-badge" class="badge" hidden>ปิดรับแล้ว · ผลขึ้นจอใหญ่</span>
       </div>
 
@@ -69,6 +79,11 @@
         <ul id="follow-up-list" class="follow-up-list" hidden></ul>
         <img id="question-img" class="q-img" hidden alt="Question image">
         <div id="results-box"></div>
+      </div>
+
+      <div class="box">
+        <h3>ลำดับขั้น (กดเพื่อกระโดดไปขั้นนั้น)</h3>
+        <ol id="step-list" class="step-list"></ol>
       </div>
     </section>
   </main>

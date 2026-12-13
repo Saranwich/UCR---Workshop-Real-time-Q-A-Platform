@@ -31,8 +31,14 @@
   const btnLock = document.getElementById("btn-lock");
   const btnNext = document.getElementById("btn-next");
   const btnEnd = document.getElementById("btn-end");
+  const btnReturn = document.getElementById("btn-return");
+  const stepList = document.getElementById("step-list");
+  const groupDisplay = document.getElementById("group-display");
+  const GROUP_NAMES = { lf: "หลังแฟลตร่วมพัฒนา", krt: "คนรักถิ่น", agency: "หน่วยงาน" };
 
   let activeSessionId = null;
+  let currentState = null;
+  let steps = [];  // the lineup, from /steps
   let ws = null;
   let reconnectTimer = null;
 
@@ -76,8 +82,53 @@
     return data;
   }
 
+  // Where to come back to after a jump, kept per session in this browser tab.
+  const returnKey = (sid) => `ucr_return_${sid}`;
+
+  function renderSteps() {
+    const state = currentState;
+    stepList.replaceChildren(...steps.map((step) => {
+      const li = document.createElement("li");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "step";
+      btn.classList.toggle("current", state && step.id === state.current_question_id);
+      btn.classList.toggle("locked", state && state.locked_question_ids.includes(step.id));
+      btn.textContent = `${step.type === "scene" ? "ฉาก" : "คำถาม"} · ${step.text}`;
+      btn.disabled = !state || state.status !== "IN_PROGRESS" || step.id === state.current_question_id;
+      btn.addEventListener("click", () => jumpTo(step.id));
+      li.appendChild(btn);
+      return li;
+    }));
+
+    const back = state && sessionStorage.getItem(returnKey(state.id));
+    if (back && state.current_question_id === back) sessionStorage.removeItem(returnKey(state.id));
+    const target = back && back !== state.current_question_id ? steps.find((s) => s.id === back) : null;
+    btnReturn.hidden = !target || state.status !== "IN_PROGRESS";
+    if (target) btnReturn.textContent = `กลับไปขั้นที่ค้างไว้: ${target.index}. ${target.text}`;
+  }
+
+  async function loadSteps(sessionId) {
+    const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/steps`, { headers: { "X-Host-Pin": getPin() } });
+    steps = res.ok ? await res.json() : [];
+    renderSteps();
+  }
+
+  async function jumpTo(questionId) {
+    if (!activeSessionId || !currentState) return;
+    // Remember the step we leave only for the first jump, so a chain of jumps still returns to it.
+    const key = returnKey(activeSessionId);
+    if (!sessionStorage.getItem(key) && currentState.current_question_id) {
+      sessionStorage.setItem(key, currentState.current_question_id);
+    }
+    const state = await hostFetch(`/api/sessions/${encodeURIComponent(activeSessionId)}/jump`, "POST", { question_id: questionId });
+    if (state) renderSession(state);
+  }
+
   function renderSession(state) {
+    currentState = state;
     controlSection.hidden = false;
+    groupDisplay.textContent = state.group_code ? `${GROUP_NAMES[state.group_code]} (${state.group_code})` : "ซ้อม";
     titleDisplay.textContent = state.title;
     sidDisplay.textContent = state.id;
     statusDisplay.textContent = state.status;
@@ -100,6 +151,10 @@
       questionImg.hidden = true;
     } else if (state.status === "ENDED") {
       questionText.textContent = "Session has ENDED.";
+      questionImg.hidden = true;
+    } else if (state.current_question && state.current_question.type === "scene") {
+      questionText.textContent = `[ฉาก] ${state.current_question.text} — จอใหญ่เปิด ${state.current_question.scene_url}`;
+      followUpList.hidden = true;
       questionImg.hidden = true;
     } else if (state.current_question) {
       questionText.textContent = `[${state.current_question.type}] ${state.current_question.text}`;
@@ -126,8 +181,10 @@
     btnStart.disabled = !inLobby;
     btnPrev.disabled = !inProgress || isFirst;
     btnNext.disabled = !inProgress || isLast;
-    btnLock.disabled = !inProgress || state.is_current_question_locked;
+    const isScene = !!(state.current_question && state.current_question.type === "scene");
+    btnLock.disabled = !inProgress || state.is_current_question_locked || isScene;
     btnEnd.disabled = state.status === "ENDED";
+    renderSteps();
   }
 
   function renderResults(container, results) {
@@ -161,7 +218,8 @@
 
     // Everyone who joined answered the question and every follow-up it revealed: safe to press Next.
     const waiting = stats.total_participants - stats.complete_count;
-    const active = stats.current_question_id !== null;
+    const onScene = !!(currentState && currentState.current_question && currentState.current_question.type === "scene");
+    const active = stats.current_question_id !== null && !onScene;
     completeBadge.hidden = !active || stats.total_participants === 0;
     completeBadge.classList.toggle("done", stats.is_complete);
     completeBadge.textContent = stats.is_complete ? "ครบแล้ว กด Next ได้" : `ยังไม่ครบ ${waiting} คน`;
@@ -237,13 +295,16 @@
     e.preventDefault();
     const questionSetId = document.getElementById("question-set-id").value.trim();
     const title = document.getElementById("session-title").value.trim();
+    const groupCode = document.getElementById("session-group").value || null;
     const state = await hostFetch("/api/sessions", "POST", {
       question_set_id: questionSetId,
       title,
+      group_code: groupCode,
     });
     if (state) {
       renderSession(state);
       connectWebSocket(state.id);
+      loadSteps(state.id);
     }
   });
 
@@ -259,6 +320,7 @@
     const state = await res.json();
     renderSession(state);
     connectWebSocket(state.id);
+    loadSteps(state.id);
   });
 
   async function runAction(action) {
@@ -276,4 +338,8 @@
   btnLock.addEventListener("click", () => runAction("lock"));
   btnNext.addEventListener("click", () => runAction("next"));
   btnEnd.addEventListener("click", () => runAction("end"));
+  btnReturn.addEventListener("click", () => {
+    const back = activeSessionId && sessionStorage.getItem(returnKey(activeSessionId));
+    if (back) jumpTo(back);
+  });
 })();

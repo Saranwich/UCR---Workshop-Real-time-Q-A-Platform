@@ -196,3 +196,21 @@ body {
   margin: 0 0 12px;
   color: #4b5563;
 }
+
+/* Scene step: the scenario team's page fills the whole screen. */
+body.scene-mode {
+  padding: 0;
+}
+
+body.scene-mode .top {
+  display: none;
+}
+
+.scene-frame {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  border: 0;
+  background: #ffffff;
+}

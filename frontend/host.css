@@ -167,3 +167,36 @@ button.ready {
     grid-template-columns: 1fr;
   }
 }
+
+.step-list {
+  margin: 0;
+  padding-left: 24px;
+}
+
+.step-list li {
+  margin: 4px 0;
+}
+
+.step {
+  width: 100%;
+  text-align: left;
+  background: #ffffff;
+  color: #111827;
+  border: 1px solid #d1d5db;
+}
+
+.step.current {
+  border: 2px solid #2563eb;
+  font-weight: 700;
+}
+
+.step.locked::after {
+  content: " · เปิดผลแล้ว";
+  color: #047857;
+}
+
+button.return {
+  background: #7c3aed;
+  border-color: #5b21b6;
+  color: #ffffff;
+}

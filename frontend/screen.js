@@ -21,6 +21,8 @@
   const resultsContainer = document.getElementById("results-container");
 
   const endedView = document.getElementById("ended-view");
+  const sceneView = document.getElementById("scene-view");
+  const sceneFrame = document.getElementById("scene-frame");
   const summaryContainer = document.getElementById("summary-container");
 
   const joinUrl = `${window.location.origin}/s/${encodeURIComponent(sessionId)}`;
@@ -34,6 +36,15 @@
     lobbyView.hidden = view !== lobbyView;
     questionView.hidden = view !== questionView;
     endedView.hidden = view !== endedView;
+    sceneView.hidden = view !== sceneView;
+    document.body.classList.toggle("scene-mode", view === sceneView);
+  }
+
+  // Only reload the scene page when the link changes, so a repeat broadcast does not restart it.
+  function showScene(url) {
+    const target = new URL(url, window.location.origin).href;
+    if (sceneFrame.src !== target) sceneFrame.src = target;
+    showOnly(sceneView);
   }
 
   function renderSession(state) {
@@ -48,9 +59,13 @@
       renderSummary();
       return;
     }
+    if (state.current_question && state.current_question.type === "scene") {
+      showScene(state.current_question.scene_url);
+      return;
+    }
     if (state.current_question) {
       showOnly(questionView);
-      qProgressEl.textContent = `Question ${state.current_question_index} / ${state.total_questions}`;
+      qProgressEl.textContent = `ขั้นที่ ${state.current_question_index} / ${state.total_questions}`;
       lockBadgeEl.hidden = !state.is_current_question_locked;
       qTextEl.textContent = state.current_question.text;
 
