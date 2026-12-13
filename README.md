@@ -33,6 +33,37 @@ During a live session, we want everyone to stay focused on the room and the faci
    - **Big Screen (Pure Listener):** `http://127.0.0.1:8000/screen/<session_id>`
    - **Participant Mobile:** `http://127.0.0.1:8000/s/<session_id>`
 
+## Follow-up Questions
+
+A question can have follow-ups that only participants who picked certain choices see, inside the same step:
+
+- The host still steps through main questions only. **Next** skips follow-ups.
+- After answering, a participant whose choice reveals follow-ups answers them right away. Everyone else sees "ตอบครบแล้ว" and waits.
+- The host panel shows **ตอบครบทั้งข้อ** (participants who answered the question and every follow-up it revealed). Its badge turns green, "ครบแล้ว กด Next ได้", once everyone who joined is done. A phone that left still counts as not done, so the badge shows how many are missing.
+- Changing the main answer away from a trigger choice deletes that participant's follow-up answers. Locking the main question also locks its follow-ups.
+- One level only: a follow-up cannot have its own follow-ups. A `free_text` question cannot have follow-ups.
+
+### Showing results
+
+- **While people answer:** the big screen shows only "ตอบแล้ว X / N คน", so nobody follows the crowd. The host panel always shows live results.
+- **After lock:** the host presses **Lock & Reveal** and the big screen shows the bars. The most chosen choice is tagged "มากที่สุด". Each follow-up appears right under the choice that revealed it, as a share of the people who were asked, not the whole room.
+- **Small follow-ups:** a follow-up answered by fewer than 3 people shows no numbers on the big screen, so nobody can tell who answered. `MIN_GROUP_TO_SHOW` in `app/services/stats_service.py` sets the limit.
+- **Why this is enforced on the server:** `/screen/<id>` needs no PIN, so the server sends the screen nothing before lock.
+- **When the session ends:** the big screen shows a summary of every locked question (`GET /api/sessions/<id>/summary`, same rules).
+
+In the import JSON, nest them under the main question with `show_if` listing the parent choice ids (see `samples/follow_up_set.json`):
+
+```json
+{ "id": "q_go", "type": "single_choice", "text": "จะไปพื้นที่ส่วนกลางไหม?",
+  "choices": [{ "id": "go", "label": "ไป" }, { "id": "stay", "label": "ไม่ไป" }],
+  "follow_ups": [
+    { "id": "q_go_when", "show_if": ["go"], "type": "single_choice", "text": "จะไปช่วงไหน?",
+      "choices": [{ "id": "am", "label": "เช้า" }, { "id": "pm", "label": "บ่าย" }] }
+  ] }
+```
+
+Existing databases get the new `questions.parent_question_id` column automatically on startup.
+
 ## Running Tests & 40-User Concurrency Check
 
 - **Automated test suite (T1–T6):**
