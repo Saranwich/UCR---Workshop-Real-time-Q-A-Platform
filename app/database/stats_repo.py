@@ -25,6 +25,32 @@ def count_responses_for_question(conn: sqlite3.Connection, session_id: str, ques
     return int(row["cnt"])
 
 
+def list_responder_ids(conn: sqlite3.Connection, session_id: str, question_id: str) -> set[str]:
+    """Return IDs of participants who have a response for a question."""
+    rows = conn.execute(
+        "SELECT participant_id FROM responses WHERE session_id = ? AND question_id = ?",
+        (session_id, question_id),
+    ).fetchall()
+    return {row["participant_id"] for row in rows}
+
+
+def list_chosen_choice_ids(conn: sqlite3.Connection, session_id: str, question_id: str) -> dict[str, set[str]]:
+    """Return each responding participant's selected choice IDs for a question."""
+    rows = conn.execute(
+        """
+        SELECT r.participant_id, rc.choice_id
+        FROM responses AS r
+        JOIN response_choices AS rc ON rc.response_id = r.id
+        WHERE r.session_id = ? AND r.question_id = ?
+        """,
+        (session_id, question_id),
+    ).fetchall()
+    chosen: dict[str, set[str]] = {}
+    for row in rows:
+        chosen.setdefault(row["participant_id"], set()).add(row["choice_id"])
+    return chosen
+
+
 def list_choice_counts(conn: sqlite3.Connection, session_id: str, question_id: str) -> list[dict]:
     """Return vote counts for every choice of a question, ordered by choice order_index."""
     rows = conn.execute(

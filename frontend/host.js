@@ -17,6 +17,9 @@
 
   const totalParticipants = document.getElementById("total-participants");
   const answeredCount = document.getElementById("answered-count");
+  const completeCount = document.getElementById("complete-count");
+  const completeBadge = document.getElementById("complete-badge");
+  const followUpList = document.getElementById("follow-up-list");
   const questionProgress = document.getElementById("question-progress");
   const lockBadge = document.getElementById("lock-badge");
   const questionText = document.getElementById("question-text");
@@ -89,6 +92,9 @@
 
     lockBadge.hidden = !state.is_current_question_locked;
 
+    if (state.status !== "IN_PROGRESS") {
+      followUpList.hidden = true;
+    }
     if (state.status === "LOBBY") {
       questionText.textContent = "Waiting in LOBBY. Click Start when ready.";
       questionImg.hidden = true;
@@ -97,6 +103,13 @@
       questionImg.hidden = true;
     } else if (state.current_question) {
       questionText.textContent = `[${state.current_question.type}] ${state.current_question.text}`;
+      const labels = new Map(state.current_question.choices.map((c) => [c.id, c.label]));
+      followUpList.replaceChildren(...(state.current_question.follow_ups || []).map((f) => {
+        const li = document.createElement("li");
+        li.textContent = `คำถามต่อ: ${f.text} (ถามคนที่เลือก ${f.show_if.map((id) => `"${labels.get(id) || id}"`).join(" หรือ ")})`;
+        return li;
+      }));
+      followUpList.hidden = followUpList.children.length === 0;
       if (state.current_question.image_url) {
         questionImg.src = state.current_question.image_url;
         questionImg.hidden = false;
@@ -117,34 +130,59 @@
     btnEnd.disabled = state.status === "ENDED";
   }
 
-  function renderStats(stats) {
-    totalParticipants.textContent = String(stats.total_participants);
-    answeredCount.textContent = String(stats.answered_count);
-    resultsBox.replaceChildren();
-
-    if (!stats.results) {
-      return;
-    }
-
-    if (stats.results.question_type === "free_text") {
+  function renderResults(container, results) {
+    if (results.question_type === "free_text") {
       const heading = document.createElement("h4");
-      heading.textContent = `Free-Text Answers (${stats.results.free_text_answers.length})`;
-      resultsBox.appendChild(heading);
+      heading.textContent = `Free-Text Answers (${results.free_text_answers.length})`;
+      container.appendChild(heading);
 
-      for (const ans of stats.results.free_text_answers) {
+      for (const ans of results.free_text_answers) {
         const div = document.createElement("div");
         div.className = "result-item";
         div.textContent = ans;
-        resultsBox.appendChild(div);
+        container.appendChild(div);
       }
       return;
     }
 
-    for (const item of stats.results.choice_counts) {
+    for (const item of results.choice_counts) {
       const div = document.createElement("div");
       div.className = "result-item";
       div.textContent = `${item.label}: ${item.count}`;
-      resultsBox.appendChild(div);
+      container.appendChild(div);
+    }
+  }
+
+  function renderStats(stats) {
+    totalParticipants.textContent = String(stats.total_participants);
+    answeredCount.textContent = String(stats.answered_count);
+    completeCount.textContent = `${stats.complete_count} / ${stats.total_participants}`;
+    resultsBox.replaceChildren();
+
+    // Everyone who joined answered the question and every follow-up it revealed: safe to press Next.
+    const waiting = stats.total_participants - stats.complete_count;
+    const active = stats.current_question_id !== null;
+    completeBadge.hidden = !active || stats.total_participants === 0;
+    completeBadge.classList.toggle("done", stats.is_complete);
+    completeBadge.textContent = stats.is_complete ? "ครบแล้ว กด Next ได้" : `ยังไม่ครบ ${waiting} คน`;
+    btnNext.classList.toggle("ready", active && stats.is_complete);
+
+    if (!stats.results) {
+      return;
+    }
+    renderResults(resultsBox, stats.results);
+
+    for (const f of stats.follow_ups || []) {
+      const box = document.createElement("div");
+      box.className = "follow-up-results";
+      const heading = document.createElement("h4");
+      heading.textContent = `คำถามต่อ: ${f.text}`;
+      const meta = document.createElement("p");
+      meta.className = "meta";
+      meta.textContent = `ถามคนที่เลือก ${f.show_if_labels.map((l) => `"${l}"`).join(" หรือ ")} · ตอบแล้ว ${f.answered_count} / ${f.eligible_count} คน`;
+      box.append(heading, meta);
+      renderResults(box, f.results);
+      resultsBox.appendChild(box);
     }
   }
 

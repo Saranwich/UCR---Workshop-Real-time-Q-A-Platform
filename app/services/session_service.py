@@ -7,7 +7,7 @@ import uuid
 
 from app.database import session_repo
 from app.database.db import resolve_image_url
-from app.schemas.session import ChoiceResponse, QuestionResponse, SessionStateResponse
+from app.schemas.session import ChoiceResponse, FollowUpQuestionResponse, QuestionResponse, SessionStateResponse
 
 STATUS_LOBBY = "LOBBY"
 STATUS_IN_PROGRESS = "IN_PROGRESS"
@@ -47,6 +47,33 @@ def _require_session(conn: sqlite3.Connection, session_id: str) -> dict:
     return session
 
 
+def _choice_responses(conn: sqlite3.Connection, question_id: str, static_dir: Path) -> list[ChoiceResponse]:
+    return [
+        ChoiceResponse(
+            id=choice["id"],
+            order_index=choice["order_index"],
+            label=choice["label"],
+            image_url=resolve_image_url(choice["image_path"], static_dir, f"{question_id}:{choice['id']}"),
+        )
+        for choice in session_repo.list_choices_for_question(conn, question_id)
+    ]
+
+
+def _follow_up_responses(conn: sqlite3.Connection, question_id: str, static_dir: Path) -> list[FollowUpQuestionResponse]:
+    return [
+        FollowUpQuestionResponse(
+            id=follow_up["id"],
+            order_index=follow_up["order_index"],
+            type=follow_up["type"],
+            text=follow_up["text"],
+            image_url=resolve_image_url(follow_up["image_path"], static_dir, follow_up["id"]),
+            choices=_choice_responses(conn, follow_up["id"], static_dir),
+            show_if=follow_up["show_if"],
+        )
+        for follow_up in session_repo.list_follow_ups(conn, question_id)
+    ]
+
+
 def _build_session_state(conn: sqlite3.Connection, session_id: str, static_dir: Path) -> SessionStateResponse:
     """Assemble the canonical SessionStateResponse directly from SQLite."""
     session = _require_session(conn, session_id)
@@ -61,16 +88,7 @@ def _build_session_state(conn: sqlite3.Connection, session_id: str, static_dir: 
         for position, question in enumerate(questions, start=1):
             if question["id"] == current_q_id:
                 current_q_index = position
-                raw_choices = session_repo.list_choices_for_question(conn, current_q_id)
-                choices = [
-                    ChoiceResponse(
-                        id=choice["id"],
-                        order_index=choice["order_index"],
-                        label=choice["label"],
-                        image_url=resolve_image_url(choice["image_path"], static_dir, f"{current_q_id}:{choice['id']}"),
-                    )
-                    for choice in raw_choices
-                ]
+                choices = _choice_responses(conn, current_q_id, static_dir)
                 current_q_response = QuestionResponse(
                     id=question["id"],
                     order_index=question["order_index"],
@@ -78,6 +96,7 @@ def _build_session_state(conn: sqlite3.Connection, session_id: str, static_dir: 
                     text=question["text"],
                     image_url=resolve_image_url(question["image_path"], static_dir, current_q_id),
                     choices=choices,
+                    follow_ups=_follow_up_responses(conn, current_q_id, static_dir),
                 )
                 break
 

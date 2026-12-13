@@ -50,7 +50,7 @@
       <div class="controls">
         <button id="btn-start" type="button">Start</button>
         <button id="btn-prev" type="button">Prev</button>
-        <button id="btn-lock" type="button">Lock Question</button>
+        <button id="btn-lock" type="button" title="ปิดรับคำตอบข้อนี้ แล้วขึ้นผลบนจอใหญ่">Lock &amp; Reveal</button>
         <button id="btn-next" type="button">Next</button>
         <button id="btn-end" type="button" class="danger">End Session</button>
       </div>
@@ -58,12 +58,15 @@
       <div class="stats-bar">
         <span>Participants: <strong id="total-participants">0</strong></span>
         <span>Answered: <strong id="answered-count">0</strong></span>
+        <span>ตอบครบทั้งข้อ (รวมคำถามต่อ): <strong id="complete-count">0</strong></span>
+        <span id="complete-badge" class="badge" hidden></span>
         <span>Question: <strong id="question-progress">-</strong></span>
-        <span id="lock-badge" class="badge" hidden>LOCKED</span>
+        <span id="lock-badge" class="badge" hidden>ปิดรับแล้ว · ผลขึ้นจอใหญ่</span>
       </div>
 
       <div id="question-box" class="box">
         <p id="question-text">Waiting in LOBBY...</p>
+        <ul id="follow-up-list" class="follow-up-list" hidden></ul>
         <img id="question-img" class="q-img" hidden alt="Question image">
         <div id="results-box"></div>
       </div>

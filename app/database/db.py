@@ -23,7 +23,16 @@ def init_db(db_path: Path | str) -> sqlite3.Connection:
     conn.execute("PRAGMA foreign_keys = ON;")
     conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS};")
     conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+    migrate_schema(conn)
     return conn
+
+
+def migrate_schema(conn: sqlite3.Connection) -> None:
+    """Add columns introduced after a database was created (CREATE TABLE IF NOT EXISTS skips them)."""
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(questions);")}
+    if "parent_question_id" not in columns:
+        with conn:
+            conn.execute("ALTER TABLE questions ADD COLUMN parent_question_id TEXT REFERENCES questions(id);")
 
 
 def resolve_image_url(image_path: str | None, static_dir: Path, context_id: str = "") -> str | None:

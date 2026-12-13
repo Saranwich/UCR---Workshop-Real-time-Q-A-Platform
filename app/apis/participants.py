@@ -8,7 +8,7 @@ from app.apis.sessions import get_settings
 from app.apis.ws import get_ws_manager
 from app.config import Settings
 from app.database.db import get_db
-from app.realtime.manager import ConnectionManager, EVENT_STATS_UPDATED, STATS_ROLES
+from app.realtime.manager import ConnectionManager
 from app.schemas.participant import (
     JoinSessionRequest,
     ParticipantResponse,
@@ -45,8 +45,7 @@ async def join_session_endpoint(session_id: str, payload: JoinSessionRequest, co
         participant = participant_service.join_session(conn, session_id, payload.age)
     except (SessionNotFoundError, ResponseNotAllowedError) as exc:
         raise _handle_domain_error(exc) from exc
-    stats = stats_service.build_session_stats(conn, session_id)
-    await ws_manager.broadcast_to_roles(session_id, STATS_ROLES, EVENT_STATS_UPDATED, stats.model_dump())
+    await stats_service.broadcast(ws_manager, conn, session_id)
     return participant
 
 
@@ -73,6 +72,5 @@ async def submit_response_endpoint(session_id: str, payload: SubmitResponseReque
         )
     except (SessionNotFoundError, ParticipantNotFoundError, ResponseNotAllowedError, InvalidResponsePayloadError) as exc:
         raise _handle_domain_error(exc) from exc
-    stats = stats_service.build_session_stats(conn, session_id)
-    await ws_manager.broadcast_to_roles(session_id, STATS_ROLES, EVENT_STATS_UPDATED, stats.model_dump())
+    await stats_service.broadcast(ws_manager, conn, session_id)
     return result
