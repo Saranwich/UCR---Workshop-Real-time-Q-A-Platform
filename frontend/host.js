@@ -125,8 +125,19 @@
     if (state) renderSession(state);
   }
 
+  // Remember the latest session of each group on this machine, to prefill the combined summary form.
+  const COMBINED_GROUPS = ["lf", "krt", "agency"];
+  const groupKey = (code) => `ucr_group_session_${code}`;
+  for (const code of COMBINED_GROUPS) {
+    document.getElementById(`combined-${code}`).value = localStorage.getItem(groupKey(code)) || "";
+  }
+
   function renderSession(state) {
     currentState = state;
+    if (state.group_code && localStorage.getItem(groupKey(state.group_code)) !== state.id) {
+      localStorage.setItem(groupKey(state.group_code), state.id);
+      document.getElementById(`combined-${state.group_code}`).value = state.id;
+    }
     controlSection.hidden = false;
     groupDisplay.textContent = state.group_code ? `${GROUP_NAMES[state.group_code]} (${state.group_code})` : "ซ้อม";
     titleDisplay.textContent = state.title;
@@ -338,6 +349,16 @@
   btnLock.addEventListener("click", () => runAction("lock"));
   btnNext.addEventListener("click", () => runAction("next"));
   btnEnd.addEventListener("click", () => runAction("end"));
+  document.getElementById("combined-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const ids = COMBINED_GROUPS.map((code) => document.getElementById(`combined-${code}`).value.trim()).filter(Boolean);
+    if (ids.length === 0) {
+      showError("ใส่ Session ID อย่างน้อยหนึ่งกลุ่ม");
+      return;
+    }
+    window.open(`/combined?sessions=${ids.map(encodeURIComponent).join(",")}`, "_blank", "noopener");
+  });
+
   btnReturn.addEventListener("click", () => {
     const back = activeSessionId && sessionStorage.getItem(returnKey(activeSessionId));
     if (back) jumpTo(back);

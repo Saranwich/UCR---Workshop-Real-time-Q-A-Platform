@@ -200,3 +200,13 @@ button.return {
   border-color: #5b21b6;
   color: #ffffff;
 }
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+#combined-form {
+  margin-top: 12px;
+}
