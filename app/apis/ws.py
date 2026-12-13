@@ -54,6 +54,8 @@ async def session_websocket_endpoint(websocket: WebSocket, session_id: str, role
     try:
         initial_state = session_service.get_session_state(conn, session_id, settings.static_dir)
         initial_stats = stats_service.build_session_stats(conn, session_id) if role in STATS_ROLES else None
+        if initial_stats is not None and role != ROLE_HOST:
+            initial_stats = stats_service.for_screen(initial_stats)
     except SessionNotFoundError:
         await websocket.close(code=WS_CLOSE_SESSION_NOT_FOUND, reason="Session not found")
         return

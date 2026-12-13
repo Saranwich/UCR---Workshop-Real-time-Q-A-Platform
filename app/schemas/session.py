@@ -19,6 +19,15 @@ class ChoiceResponse(BaseModel):
     label: str
     image_url: str | None = None
 
+class FollowUpQuestionResponse(BaseModel):
+    id: str
+    order_index: int
+    type: Literal["single_choice", "multi_select", "free_text"]
+    text: str
+    image_url: str | None = None
+    choices: list[ChoiceResponse]
+    show_if: list[str]  # parent choice IDs that reveal this follow-up
+
 class QuestionResponse(BaseModel):
     id: str
     order_index: int
@@ -26,6 +35,7 @@ class QuestionResponse(BaseModel):
     text: str
     image_url: str | None = None
     choices: list[ChoiceResponse]
+    follow_ups: list[FollowUpQuestionResponse] = []
 
 class SessionStateResponse(BaseModel):
     id: str

@@ -8,7 +8,8 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from app.apis.ws import get_ws_manager
 from app.config import Settings
 from app.database.db import get_db
-from app.realtime.manager import ALL_ROLES, ConnectionManager, EVENT_SESSION_UPDATED, EVENT_STATS_UPDATED, STATS_ROLES
+from app.realtime.manager import ALL_ROLES, ConnectionManager, EVENT_SESSION_UPDATED
+from app.schemas.realtime import SessionSummaryResponse
 from app.schemas.session import CreateSessionRequest, SessionStateResponse
 from app.services import session_service, stats_service
 from app.services.session_service import (
@@ -69,11 +70,19 @@ def get_session_endpoint(session_id: str, conn: sqlite3.Connection = Depends(get
         raise _handle_domain_error(exc) from exc
 
 
+@router.get("/{session_id}/summary", response_model=SessionSummaryResponse)
+def get_summary_endpoint(session_id: str, conn: sqlite3.Connection = Depends(get_db)) -> SessionSummaryResponse:
+    """Results of every locked question (public, same rules as the big screen) for the end-of-session recap."""
+    try:
+        return stats_service.build_summary(conn, session_id)
+    except SessionNotFoundError as exc:
+        raise _handle_domain_error(exc) from exc
+
+
 async def _broadcast_session_and_stats(ws_manager: ConnectionManager, conn: sqlite3.Connection, state: SessionStateResponse) -> None:
     """Broadcast updated session state to all roles and updated stats to host and screen."""
     await ws_manager.broadcast_to_roles(state.id, ALL_ROLES, EVENT_SESSION_UPDATED, state.model_dump())
-    stats = stats_service.build_session_stats(conn, state.id)
-    await ws_manager.broadcast_to_roles(state.id, STATS_ROLES, EVENT_STATS_UPDATED, stats.model_dump())
+    await stats_service.broadcast(ws_manager, conn, state.id)
 
 
 @router.post("/{session_id}/start", response_model=SessionStateResponse, dependencies=[Depends(require_host_pin)])
