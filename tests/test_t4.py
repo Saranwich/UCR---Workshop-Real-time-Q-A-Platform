@@ -272,39 +272,42 @@ def test_join_and_responses_broadcast_stats_only_to_host_and_screen(client: Test
             json={"participant_id": pid1, "question_id": "q1", "choice_ids": ["c1"]},
         ).status_code == 200
 
-        for ws in (ws_h, ws_s):
-            st = ws.receive_json()
-            assert st["event"] == "stats_updated"
-            assert st["data"]["answered_count"] == 1
-            counts = st["data"]["results"]["choice_counts"]
-            assert counts == [
-                {"choice_id": "c1", "label": "Python", "count": 1},
-                {"choice_id": "c2", "label": "Go", "count": 0},
-            ]
+        st = ws_h.receive_json()
+        assert st["event"] == "stats_updated"
+        assert st["data"]["answered_count"] == 1
+        counts = st["data"]["results"]["choice_counts"]
+        assert counts == [
+            {"choice_id": "c1", "label": "Python", "count": 1},
+            {"choice_id": "c2", "label": "Go", "count": 0},
+        ]
+        # The big screen gets the count but no results until the host locks the question.
+        st = ws_s.receive_json()
+        assert st["event"] == "stats_updated"
+        assert (st["data"]["answered_count"], st["data"]["results"], st["data"]["revealed"]) == (1, None, False)
 
         # Participant overwrites q1 -> c2, then clears -> 0
         assert client.put(
             f"/api/sessions/{sid}/responses",
             json={"participant_id": pid1, "question_id": "q1", "choice_ids": ["c2"]},
         ).status_code == 200
-        for ws in (ws_h, ws_s):
-            st = ws.receive_json()
-            assert st["data"]["results"]["choice_counts"] == [
-                {"choice_id": "c1", "label": "Python", "count": 0},
-                {"choice_id": "c2", "label": "Go", "count": 1},
-            ]
+        st = ws_h.receive_json()
+        assert st["data"]["results"]["choice_counts"] == [
+            {"choice_id": "c1", "label": "Python", "count": 0},
+            {"choice_id": "c2", "label": "Go", "count": 1},
+        ]
+        assert ws_s.receive_json()["data"]["results"] is None
 
         assert client.put(
             f"/api/sessions/{sid}/responses",
             json={"participant_id": pid1, "question_id": "q1", "choice_ids": []},
         ).status_code == 200
-        for ws in (ws_h, ws_s):
-            st = ws.receive_json()
-            assert st["data"]["answered_count"] == 0
-            assert st["data"]["results"]["choice_counts"] == [
-                {"choice_id": "c1", "label": "Python", "count": 0},
-                {"choice_id": "c2", "label": "Go", "count": 0},
-            ]
+        st = ws_h.receive_json()
+        assert st["data"]["answered_count"] == 0
+        assert st["data"]["results"]["choice_counts"] == [
+            {"choice_id": "c1", "label": "Python", "count": 0},
+            {"choice_id": "c2", "label": "Go", "count": 0},
+        ]
+        assert ws_s.receive_json()["data"]["answered_count"] == 0
 
         # Verify participant NEVER received any stats_updated by triggering /next and checking next msg is session_updated
         assert client.post(f"/api/sessions/{sid}/next", headers=HOST_HEADERS).status_code == 200
@@ -320,7 +323,8 @@ def test_stats_aggregation_for_multi_select_and_free_text(client: TestClient) ->
     assert client.post(f"/api/sessions/{sid}/start", headers=HOST_HEADERS).status_code == 200
     assert client.post(f"/api/sessions/{sid}/next", headers=HOST_HEADERS).status_code == 200  # q2 multi_select
 
-    with client.websocket_connect(f"/ws/sessions/{sid}?role=screen") as ws_s:
+    # Aggregation is checked on the host feed: the big screen only gets results after lock (test_follow_ups.py).
+    with client.websocket_connect(f"/ws/sessions/{sid}?role=host&pin={HOST_PIN}") as ws_s:
         ws_s.receive_json()
         ws_s.receive_json()
 

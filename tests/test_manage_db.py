@@ -116,17 +116,17 @@ def test_free_text_choices_rules(cli_db_conn: sqlite3.Connection):
         add_choice(cli_db_conn, "q1", "c1", 1, "Not allowed")
 
 
-def test_choices_limit_max_four(cli_db_conn: sqlite3.Connection):
+def test_choices_limit_max_six(cli_db_conn: sqlite3.Connection):
     create_question_set(cli_db_conn, "s1", "Set 1")
 
-    five_choices = [{"id": f"c{i}", "order_index": i, "label": f"Choice {i}"} for i in range(1, 6)]
+    seven_choices = [{"id": f"c{i}", "order_index": i, "label": f"Choice {i}"} for i in range(1, 8)]
     with pytest.raises(ValueError):
-        add_question(cli_db_conn, "s1", "q_five", 1, "single_choice", "Too many choices", choices=five_choices)
+        add_question(cli_db_conn, "s1", "q_seven", 1, "single_choice", "Too many choices", choices=seven_choices)
 
-    add_question(cli_db_conn, "s1", "q1", 1, "single_choice", "Four choices", choices=five_choices[:4])
+    add_question(cli_db_conn, "s1", "q1", 1, "single_choice", "Six choices", choices=seven_choices[:6])
 
     with pytest.raises(ValueError):
-        add_choice(cli_db_conn, "q1", "c5", 5, "Fifth choice")
+        add_choice(cli_db_conn, "q1", "c7", 7, "Seventh choice")
 
 
 # =============================================================================

@@ -7,11 +7,13 @@ import os
 from pathlib import Path
 import sqlite3
 
+import schema_migrate
+
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 DEFAULT_DB_PATH = Path(__file__).resolve().parent / "data" / "workshop.db"
 BUSY_TIMEOUT_MS = 5000
 VALID_QUESTION_TYPES = ("single_choice", "multi_select", "free_text")
-MAX_CHOICES = 4
+MAX_CHOICES = 6
 
 
 def _utc_now() -> str:
@@ -29,6 +31,7 @@ def init_db(db_path: Path | str) -> sqlite3.Connection:
     conn.execute("PRAGMA foreign_keys = ON;")
     conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS};")
     conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+    schema_migrate.migrate(conn)
     return conn
 
 
@@ -66,7 +69,7 @@ def _validate_choices_payload(q_type: str, choices: list[dict]) -> None:
 
 
 def add_question(conn: sqlite3.Connection, question_set_id: str, question_id: str, order_index: int, q_type: str, text: str, image_path: str | None = None, choices: list[dict] | None = None) -> None:
-    """Insert a question and optional choices (1-4 for choice types, 0 for free_text)."""
+    """Insert a question and optional choices (1-6 for choice types, 0 for free_text)."""
     if q_type not in VALID_QUESTION_TYPES:
         raise ValueError(f"Invalid question type: {q_type}")
 
@@ -92,7 +95,7 @@ def add_question(conn: sqlite3.Connection, question_set_id: str, question_id: st
 
 
 def add_choice(conn: sqlite3.Connection, question_id: str, choice_id: str, order_index: int, label: str, image_path: str | None = None) -> None:
-    """Add a single choice to a non-free_text question (max 4 choices)."""
+    """Add a single choice to a non-free_text question (max 6 choices)."""
     row = conn.execute("SELECT type FROM questions WHERE id = ?;", (question_id,)).fetchone()
     if row is None:
         raise ValueError(f"Question '{question_id}' not found")
@@ -121,7 +124,7 @@ def list_questions(conn: sqlite3.Connection, question_set_id: str) -> list[dict]
     """Return all questions in a set (ordered by order_index) with nested choices."""
     q_rows = conn.execute(
         """
-        SELECT id, question_set_id, order_index, type, text, image_path
+        SELECT id, question_set_id, order_index, type, text, image_path, parent_question_id
         FROM questions
         WHERE question_set_id = ?
         ORDER BY order_index ASC;
@@ -152,6 +155,13 @@ def list_questions(conn: sqlite3.Connection, question_set_id: str) -> list[dict]
                     {"id": c[0], "order_index": c[1], "label": c[2], "image_path": c[3]}
                     for c in c_rows
                 ],
+                "parent_question_id": q[6],
+                "show_if": [
+                    row[0]
+                    for row in conn.execute(
+                        "SELECT choice_id FROM follow_up_triggers WHERE question_id = ? ORDER BY choice_id;", (q[0],)
+                    )
+                ],
             }
         )
     return result
@@ -176,7 +186,7 @@ def update_question_image(conn: sqlite3.Connection, question_id: str, image_path
 
 
 def update_question_choices(conn: sqlite3.Connection, question_id: str, choices: list[dict]) -> None:
-    """Replace choices of a non-free_text question (1-4 choices)."""
+    """Replace choices of a non-free_text question (1-6 choices)."""
     row = conn.execute("SELECT type FROM questions WHERE id = ?;", (question_id,)).fetchone()
     if row is None:
         raise ValueError(f"Question '{question_id}' not found")
@@ -362,7 +372,8 @@ def _print_questions(questions: list[dict]) -> None:
         return
     for q in questions:
         img_info = f" [img: {q['image_path']}]" if q["image_path"] else ""
-        print(f"  #{q['order_index']} [{q['id']}] ({q['type']}){img_info}: {q['text']}")
+        follow = f" [follow-up of {q['parent_question_id']} if {', '.join(q['show_if'])}]" if q["parent_question_id"] else ""
+        print(f"  #{q['order_index']} [{q['id']}] ({q['type']}){img_info}{follow}: {q['text']}")
         for c in q["choices"]:
             c_img = f" [img: {c['image_path']}]" if c["image_path"] else ""
             print(f"      - {c['id']}: {c['label']}{c_img}")
@@ -468,12 +479,35 @@ def import_question_set_from_json(conn: sqlite3.Connection, json_path: Path | st
     if not isinstance(questions, list) or not questions:
         raise ValueError("JSON must include a non-empty 'questions' list")
 
+    # Follow-ups nest under their main question: "follow_ups": [{..., "show_if": ["<parent choice id>"]}].
+    # They get order_index values after every main question unless the file sets them.
+    main_orders = [int(q.get("order_index", i)) for i, q in enumerate(questions, start=1)]
+    next_follow_up_order = max(main_orders, default=0) + 1
+    rows = []
+    for default_order, q in enumerate(questions, start=1):
+        rows.append((q, default_order, None, []))
+        follow_ups = q.get("follow_ups") or []
+        if follow_ups and str(q.get("type", "")).strip() == "free_text":
+            raise ValueError(f"Question '{q.get('id')}' is free_text and cannot have follow_ups")
+        parent_choice_ids = {str(c.get("id", "")).strip() for c in q.get("choices") or []}
+        for f in follow_ups:
+            show_if = [str(cid).strip() for cid in f.get("show_if") or []]
+            if not show_if:
+                raise ValueError(f"Follow-up '{f.get('id')}' needs a non-empty 'show_if' list of parent choice ids")
+            unknown = [cid for cid in show_if if cid not in parent_choice_ids]
+            if unknown:
+                raise ValueError(f"Follow-up '{f.get('id')}' show_if has unknown choice id(s): {', '.join(unknown)}")
+            if f.get("follow_ups"):
+                raise ValueError(f"Follow-up '{f.get('id')}' cannot have its own follow_ups (one level only)")
+            rows.append((f, next_follow_up_order, str(q.get("id", "")).strip(), show_if))
+            next_follow_up_order += 1
+
     with conn:
         conn.execute(
             "INSERT INTO question_sets (id, name, created_at) VALUES (?, ?, ?);",
             (set_id, name, _utc_now()),
         )
-        for default_order, q in enumerate(questions, start=1):
+        for q, default_order, parent_id, show_if in rows:
             q_id = str(q.get("id", "")).strip()
             q_type = str(q.get("type", "")).strip()
             text = str(q.get("text", "")).strip()
@@ -498,10 +532,10 @@ def import_question_set_from_json(conn: sqlite3.Connection, json_path: Path | st
 
             conn.execute(
                 """
-                INSERT INTO questions (id, question_set_id, order_index, type, text, image_path)
-                VALUES (?, ?, ?, ?, ?, ?);
+                INSERT INTO questions (id, question_set_id, order_index, type, text, image_path, parent_question_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?);
                 """,
-                (q_id, set_id, order_index, q_type, text, image_path),
+                (q_id, set_id, order_index, q_type, text, image_path, parent_id),
             )
             for choice in choices:
                 conn.execute(
@@ -510,6 +544,11 @@ def import_question_set_from_json(conn: sqlite3.Connection, json_path: Path | st
                     VALUES (?, ?, ?, ?, ?);
                     """,
                     (q_id, choice["id"], choice["order_index"], choice["label"], choice["image_path"]),
+                )
+            for choice_id in show_if:
+                conn.execute(
+                    "INSERT INTO follow_up_triggers (question_id, parent_question_id, choice_id) VALUES (?, ?, ?);",
+                    (q_id, parent_id, choice_id),
                 )
 
     return set_id

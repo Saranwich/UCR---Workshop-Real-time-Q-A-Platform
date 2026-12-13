@@ -15,6 +15,10 @@ CREATE TABLE IF NOT EXISTS questions (
     type TEXT NOT NULL CHECK (type IN ('single_choice', 'multi_select', 'free_text')),
     text TEXT NOT NULL,
     image_path TEXT,
+    -- NULL = main question the host steps through; otherwise a follow-up shown only to
+    -- participants whose answer to this parent includes one of its trigger choices.
+    -- Older databases get this column from schema_migrate.py.
+    parent_question_id TEXT REFERENCES questions(id),
     UNIQUE (question_set_id, order_index),
     FOREIGN KEY (question_set_id) REFERENCES question_sets(id)
 );
@@ -22,12 +26,23 @@ CREATE TABLE IF NOT EXISTS questions (
 CREATE TABLE IF NOT EXISTS choices (
     question_id TEXT NOT NULL,
     id TEXT NOT NULL,
-    order_index INTEGER NOT NULL CHECK (order_index BETWEEN 1 AND 4),
+    order_index INTEGER NOT NULL CHECK (order_index BETWEEN 1 AND 6),
     label TEXT NOT NULL,
     image_path TEXT,
     PRIMARY KEY (question_id, id),
     UNIQUE (question_id, order_index),
     FOREIGN KEY (question_id) REFERENCES questions(id) ON DELETE CASCADE
+);
+
+-- Which parent choices reveal a follow-up question (one row per trigger choice).
+-- The choice FK is deferred so replacing a parent's choices with the same ids inside one transaction works.
+CREATE TABLE IF NOT EXISTS follow_up_triggers (
+    question_id TEXT NOT NULL,
+    parent_question_id TEXT NOT NULL,
+    choice_id TEXT NOT NULL,
+    PRIMARY KEY (question_id, choice_id),
+    FOREIGN KEY (question_id) REFERENCES questions(id) ON DELETE CASCADE,
+    FOREIGN KEY (parent_question_id, choice_id) REFERENCES choices(question_id, id) DEFERRABLE INITIALLY DEFERRED
 );
 
 CREATE TABLE IF NOT EXISTS sessions (

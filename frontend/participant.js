@@ -15,6 +15,9 @@
   const lobbySection = document.getElementById("lobby-section");
   const questionSection = document.getElementById("question-section");
   const endedSection = document.getElementById("ended-section");
+  const waitSection = document.getElementById("wait-section");
+  const btnBack = document.getElementById("btn-back");
+  const btnEdit = document.getElementById("btn-edit");
 
   const qProgress = document.getElementById("q-progress");
   const qLockedBadge = document.getElementById("q-locked-badge");
@@ -33,6 +36,10 @@
   let currentSession = null;
   let currentMyResponse = null;
   let renderedQuestionId = null;
+  // Follow-ups: the current question plus the follow-ups this participant's answer reveals form one step.
+  let followUpAnswers = new Map();  // follow-up question id -> my response
+  let stepQuestionId = null;  // main question the step position below belongs to
+  let stepIndex = 0;  // position in steps(); -1 = finished, waiting for the host
   let ws = null;
   let reconnectTimer = null;
 
@@ -40,7 +47,30 @@
     joinSection.hidden = section !== joinSection;
     lobbySection.hidden = section !== lobbySection;
     questionSection.hidden = section !== questionSection;
+    waitSection.hidden = section !== waitSection;
     endedSection.hidden = section !== endedSection;
+  }
+
+  // The current question, then each follow-up whose show_if matches my saved answer.
+  function steps() {
+    const q = currentSession.current_question;
+    const picked = new Set(currentMyResponse ? currentMyResponse.choice_ids : []);
+    const revealed = (q.follow_ups || []).filter((f) => f.show_if.some((cid) => picked.has(cid)));
+    return [q, ...revealed];
+  }
+
+  function responseFor(question) {
+    return question.id === currentSession.current_question.id ? currentMyResponse : followUpAnswers.get(question.id) || null;
+  }
+
+  // First unanswered question from `from` on; -1 when everything is answered and the step has follow-ups.
+  function nextOpenStep(from) {
+    const list = steps();
+    for (let i = from; i < list.length; i += 1) {
+      if (!responseFor(list[i])) return i;
+    }
+    const hasFollowUps = (currentSession.current_question.follow_ups || []).length > 0;
+    return hasFollowUps ? -1 : Math.min(from, list.length - 1);
   }
 
   function showFeedback(text) {
@@ -65,9 +95,27 @@
     }
   }
 
-  function renderQuestion(state, myResponse) {
-    const q = state.current_question;
-    qProgress.textContent = `Question ${state.current_question_index} / ${state.total_questions}`;
+  function renderStep(state) {
+    if (stepQuestionId !== state.current_question.id) {
+      stepQuestionId = state.current_question.id;
+      stepIndex = nextOpenStep(0);
+    }
+    if (stepIndex === -1) {
+      showOnly(waitSection);
+      btnEdit.disabled = state.is_current_question_locked;
+      return;
+    }
+    const list = steps();
+    stepIndex = Math.min(stepIndex, list.length - 1);
+    showOnly(questionSection);
+    renderQuestion(state, list[stepIndex], responseFor(list[stepIndex]));
+    btnBack.hidden = stepIndex === 0;
+  }
+
+  function renderQuestion(state, q, myResponse) {
+    qProgress.textContent = q.id === state.current_question.id
+      ? `Question ${state.current_question_index} / ${state.total_questions}`
+      : `คำถามต่อจากข้อ ${state.current_question_index}`;
     qText.textContent = q.text;
 
     if (q.image_url) {
@@ -140,8 +188,7 @@
       return;
     }
     if (state.current_question) {
-      showOnly(questionSection);
-      renderQuestion(state, myResponse);
+      renderStep(state);
     }
   }
 
@@ -164,6 +211,8 @@
     }
     const data = await res.json();
     renderedQuestionId = null;
+    stepQuestionId = null;
+    followUpAnswers = new Map((data.my_follow_up_responses || []).map((r) => [r.question_id, r]));
     renderSession(data.session, data.my_response);
     return true;
   }
@@ -236,16 +285,21 @@
     }
   });
 
+  function shownQuestion() {
+    return steps()[stepIndex];
+  }
+
   async function sendResponse(payload, feedbackText) {
-    if (!participantId || !currentSession || !currentSession.current_question) {
+    if (!participantId || !currentSession || !currentSession.current_question || stepIndex === -1) {
       return;
     }
+    const q = shownQuestion();
     const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/responses`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         participant_id: participantId,
-        question_id: currentSession.current_question.id,
+        question_id: q.id,
         ...payload,
       }),
     });
@@ -254,16 +308,48 @@
       showAnswerError(data.detail || `Submit failed (${res.status})`);
       return;
     }
-    currentMyResponse = data.my_response;
+    if (q.id === currentSession.current_question.id) {
+      currentMyResponse = data.my_response;
+      // The server drops follow-up answers the new answer no longer reveals; mirror that here.
+      const revealed = new Set(steps().slice(1).map((f) => f.id));
+      for (const id of [...followUpAnswers.keys()]) {
+        if (!revealed.has(id)) followUpAnswers.delete(id);
+      }
+    } else if (data.my_response) {
+      followUpAnswers.set(q.id, data.my_response);
+    } else {
+      followUpAnswers.delete(q.id);
+    }
     showFeedback(feedbackText);
+    if (data.my_response) {
+      const next = nextOpenStep(stepIndex + 1);
+      if (next !== stepIndex) {
+        stepIndex = next;
+        renderedQuestionId = null;
+        renderStep(currentSession);
+        if (stepIndex !== -1) showFeedback("บันทึกข้อก่อนแล้ว มีคำถามต่อข้อนี้");
+      }
+    }
   }
+
+  btnBack.addEventListener("click", () => {
+    stepIndex = Math.max(0, stepIndex - 1);
+    renderedQuestionId = null;
+    renderStep(currentSession);
+  });
+
+  btnEdit.addEventListener("click", () => {
+    stepIndex = 0;
+    renderedQuestionId = null;
+    renderStep(currentSession);
+  });
 
   answerForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!currentSession || !currentSession.current_question) {
       return;
     }
-    const q = currentSession.current_question;
+    const q = shownQuestion();
     if (q.type === "free_text") {
       await sendResponse({ answer_text: freeTextInput.value }, "บันทึกคำตอบแล้ว");
       return;
@@ -278,7 +364,7 @@
     if (!currentSession || !currentSession.current_question) {
       return;
     }
-    const q = currentSession.current_question;
+    const q = shownQuestion();
     if (q.type === "free_text") {
       freeTextInput.value = "";
       await sendResponse({ answer_text: null }, "ล้างคำตอบแล้ว");
