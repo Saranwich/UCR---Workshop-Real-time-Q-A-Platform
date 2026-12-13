@@ -12,7 +12,7 @@ import schema_migrate
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 DEFAULT_DB_PATH = Path(__file__).resolve().parent / "data" / "workshop.db"
 BUSY_TIMEOUT_MS = 5000
-VALID_QUESTION_TYPES = ("single_choice", "multi_select", "free_text")
+VALID_QUESTION_TYPES = ("single_choice", "multi_select", "free_text", "scene")
 MAX_CHOICES = 6
 
 
@@ -58,8 +58,8 @@ def list_question_sets(conn: sqlite3.Connection) -> list[dict]:
 
 
 def _validate_choices_payload(q_type: str, choices: list[dict]) -> None:
-    if q_type == "free_text" and choices:
-        raise ValueError("free_text questions cannot have choices")
+    if q_type in ("free_text", "scene") and choices:
+        raise ValueError(f"{q_type} steps cannot have choices")
     if len(choices) > MAX_CHOICES:
         raise ValueError(f"At most {MAX_CHOICES} choices are allowed per question")
     for choice in choices:
@@ -68,10 +68,18 @@ def _validate_choices_payload(q_type: str, choices: list[dict]) -> None:
             raise ValueError(f"Choice order_index must be between 1 and {MAX_CHOICES}")
 
 
-def add_question(conn: sqlite3.Connection, question_set_id: str, question_id: str, order_index: int, q_type: str, text: str, image_path: str | None = None, choices: list[dict] | None = None) -> None:
-    """Insert a question and optional choices (1-6 for choice types, 0 for free_text)."""
+def _validate_scene_url(q_type: str, scene_url: str | None) -> None:
+    if q_type == "scene" and not scene_url:
+        raise ValueError("scene steps need a 'url' (the scenario page to show; {group} becomes lf, krt or agency)")
+    if q_type != "scene" and scene_url:
+        raise ValueError("only scene steps can have a 'url'")
+
+
+def add_question(conn: sqlite3.Connection, question_set_id: str, question_id: str, order_index: int, q_type: str, text: str, image_path: str | None = None, choices: list[dict] | None = None, scene_url: str | None = None) -> None:
+    """Insert a question and optional choices (1-6 for choice types, 0 for free_text), or a scene step with its url."""
     if q_type not in VALID_QUESTION_TYPES:
         raise ValueError(f"Invalid question type: {q_type}")
+    _validate_scene_url(q_type, scene_url)
 
     choice_list = choices or []
     _validate_choices_payload(q_type, choice_list)
@@ -79,10 +87,10 @@ def add_question(conn: sqlite3.Connection, question_set_id: str, question_id: st
     with conn:
         conn.execute(
             """
-            INSERT INTO questions (id, question_set_id, order_index, type, text, image_path)
-            VALUES (?, ?, ?, ?, ?, ?);
+            INSERT INTO questions (id, question_set_id, order_index, type, text, image_path, scene_url)
+            VALUES (?, ?, ?, ?, ?, ?, ?);
             """,
-            (question_id, question_set_id, order_index, q_type, text, image_path),
+            (question_id, question_set_id, order_index, q_type, text, image_path, scene_url),
         )
         for choice in choice_list:
             conn.execute(
@@ -211,6 +219,9 @@ def update_question_type(conn: sqlite3.Connection, question_id: str, new_type: s
     """Change question type; clears existing choices when switching to free_text."""
     if new_type not in VALID_QUESTION_TYPES:
         raise ValueError(f"Invalid question type: {new_type}")
+    old = conn.execute("SELECT type FROM questions WHERE id = ?;", (question_id,)).fetchone()
+    if "scene" in (new_type, old[0] if old else None):
+        raise ValueError("Scene steps are added and removed as steps, not converted to or from questions")
 
     with conn:
         cur = conn.execute("UPDATE questions SET type = ? WHERE id = ?;", (new_type, question_id))
@@ -439,10 +450,11 @@ def _run_set_menu(conn: sqlite3.Connection, qset: dict) -> None:
                 q_id = input("Question ID: ").strip()
                 order_idx = int(input("Order index (e.g. 1): ").strip())
                 q_type = input(f"Type {VALID_QUESTION_TYPES}: ").strip()
-                text = input("Question text: ").strip()
-                img = input("Image path (optional): ").strip() or None
+                text = input("Scene title: " if q_type == "scene" else "Question text: ").strip()
+                url = input("Scene url (use {group} for lf/krt/agency): ").strip() if q_type == "scene" else None
+                img = None if q_type == "scene" else input("Image path (optional): ").strip() or None
                 choices = _prompt_choices() if q_type in ("single_choice", "multi_select") else []
-                add_question(conn, set_id, q_id, order_idx, q_type, text, image_path=img, choices=choices)
+                add_question(conn, set_id, q_id, order_idx, q_type, text, image_path=img, choices=choices, scene_url=url)
                 print(f"Added question '{q_id}'.")
             elif cmd == "3":
                 q_id = input("Question ID to edit: ").strip()
@@ -487,8 +499,8 @@ def import_question_set_from_json(conn: sqlite3.Connection, json_path: Path | st
     for default_order, q in enumerate(questions, start=1):
         rows.append((q, default_order, None, []))
         follow_ups = q.get("follow_ups") or []
-        if follow_ups and str(q.get("type", "")).strip() == "free_text":
-            raise ValueError(f"Question '{q.get('id')}' is free_text and cannot have follow_ups")
+        if follow_ups and str(q.get("type", "")).strip() in ("free_text", "scene"):
+            raise ValueError(f"Question '{q.get('id')}' is {q.get('type')} and cannot have follow_ups")
         parent_choice_ids = {str(c.get("id", "")).strip() for c in q.get("choices") or []}
         for f in follow_ups:
             show_if = [str(cid).strip() for cid in f.get("show_if") or []]
@@ -513,6 +525,7 @@ def import_question_set_from_json(conn: sqlite3.Connection, json_path: Path | st
             text = str(q.get("text", "")).strip()
             order_index = int(q.get("order_index", default_order))
             image_path = q.get("image_path") or None
+            scene_url = str(q.get("url") or "").strip() or None
             raw_choices = q.get("choices") or []
             choices = [
                 {
@@ -528,14 +541,20 @@ def import_question_set_from_json(conn: sqlite3.Connection, json_path: Path | st
                 raise ValueError("Each question must have non-empty 'id' and 'text'")
             if q_type not in VALID_QUESTION_TYPES:
                 raise ValueError(f"Invalid question type '{q_type}'. Must be one of {VALID_QUESTION_TYPES}")
+            if q_type == "scene" and parent_id is not None:
+                raise ValueError(f"Follow-up '{q_id}' cannot be a scene step")
             _validate_choices_payload(q_type, choices)
+            try:
+                _validate_scene_url(q_type, scene_url)
+            except ValueError as exc:
+                raise ValueError(f"'{q_id}': {exc}") from exc
 
             conn.execute(
                 """
-                INSERT INTO questions (id, question_set_id, order_index, type, text, image_path, parent_question_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?);
+                INSERT INTO questions (id, question_set_id, order_index, type, text, image_path, parent_question_id, scene_url)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?);
                 """,
-                (q_id, set_id, order_index, q_type, text, image_path, parent_id),
+                (q_id, set_id, order_index, q_type, text, image_path, parent_id, scene_url),
             )
             for choice in choices:
                 conn.execute(

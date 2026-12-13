@@ -4,6 +4,7 @@
 changed CHECK constraints are applied here. Shared by app/database/db.py and manage_db.py.
 """
 
+from collections import Counter
 from pathlib import Path
 import re
 import sqlite3
@@ -20,6 +21,10 @@ def _columns(conn: sqlite3.Connection, table: str) -> list[str]:
     return [row[1] for row in conn.execute(f"PRAGMA table_info({table});")]
 
 
+def _fk_problems(conn: sqlite3.Connection) -> Counter:
+    return Counter((row[0], row[2], row[3]) for row in conn.execute("PRAGMA foreign_key_check;"))
+
+
 def _rebuild(conn: sqlite3.Connection, table: str) -> None:
     """Recreate a table from its schema.sql definition, keeping its rows (SQLite cannot alter a CHECK)."""
     match = re.search(rf"CREATE TABLE IF NOT EXISTS {table} \((.*?)\n\);", SCHEMA_PATH.read_text(encoding="utf-8"), re.S)
@@ -29,14 +34,15 @@ def _rebuild(conn: sqlite3.Connection, table: str) -> None:
     conn.execute("PRAGMA foreign_keys = OFF;")  # other tables keep pointing at the name while it is swapped
     try:
         conn.execute("BEGIN;")
+        before = _fk_problems(conn)
         conn.execute(f"CREATE TABLE {table}__new ({match.group(1)}\n);")
         shared = ", ".join(c for c in _columns(conn, f"{table}__new") if c in old_columns)
         conn.execute(f"INSERT INTO {table}__new ({shared}) SELECT {shared} FROM {table};")
         conn.execute(f"DROP TABLE {table};")
         conn.execute(f"ALTER TABLE {table}__new RENAME TO {table};")
-        problems = conn.execute("PRAGMA foreign_key_check;").fetchall()
+        problems = _fk_problems(conn) - before  # only what the rebuild itself broke
         if problems:
-            raise sqlite3.IntegrityError(f"Rebuilding {table} broke foreign keys: {problems[:3]}")
+            raise sqlite3.IntegrityError(f"Rebuilding {table} broke foreign keys: {list(problems)[:3]}")
         conn.execute("COMMIT;")
     except Exception:
         conn.execute("ROLLBACK;")
@@ -52,3 +58,8 @@ def migrate(conn: sqlite3.Connection) -> None:
             conn.execute("ALTER TABLE questions ADD COLUMN parent_question_id TEXT REFERENCES questions(id);")
     if "BETWEEN 1 AND 4" in _table_sql(conn, "choices"):  # up to 6 choices per question
         _rebuild(conn, "choices")
+    if "scene_url" not in _columns(conn, "questions"):  # scene steps: new type in the CHECK plus scene_url
+        _rebuild(conn, "questions")
+    if "group_code" not in _columns(conn, "sessions"):
+        with conn:
+            conn.execute("ALTER TABLE sessions ADD COLUMN group_code TEXT CHECK (group_code IN ('lf', 'krt', 'agency'));")

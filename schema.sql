@@ -12,13 +12,16 @@ CREATE TABLE IF NOT EXISTS questions (
     id TEXT PRIMARY KEY,
     question_set_id TEXT NOT NULL,
     order_index INTEGER NOT NULL,
-    type TEXT NOT NULL CHECK (type IN ('single_choice', 'multi_select', 'free_text')),
+    -- 'scene' = a scene step: the big screen shows scene_url (a page from the scenario team), phones show
+    -- "watch the big screen". It has no choices and takes no answers. {group} in scene_url becomes the session's group.
+    type TEXT NOT NULL CHECK (type IN ('single_choice', 'multi_select', 'free_text', 'scene')),
     text TEXT NOT NULL,
     image_path TEXT,
     -- NULL = main question the host steps through; otherwise a follow-up shown only to
     -- participants whose answer to this parent includes one of its trigger choices.
     -- Older databases get this column from schema_migrate.py.
     parent_question_id TEXT REFERENCES questions(id),
+    scene_url TEXT,
     UNIQUE (question_set_id, order_index),
     FOREIGN KEY (question_set_id) REFERENCES question_sets(id)
 );
@@ -49,6 +52,8 @@ CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
     question_set_id TEXT NOT NULL,
     title TEXT NOT NULL,
+    -- Which audience this session runs for; NULL for practice sessions.
+    group_code TEXT CHECK (group_code IN ('lf', 'krt', 'agency')),
     status TEXT NOT NULL CHECK (status IN ('LOBBY', 'IN_PROGRESS', 'ENDED')),
     current_question_id TEXT,
     updated_at TEXT NOT NULL,

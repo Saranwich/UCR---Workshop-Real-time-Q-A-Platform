@@ -168,6 +168,8 @@ def submit_response(conn: sqlite3.Connection, session_id: str, participant_id: s
         raise ResponseNotAllowedError(f"Question '{current_q_id}' is permanently locked")
 
     assert question is not None
+    if question["type"] == "scene":
+        raise ResponseNotAllowedError("A scene step takes no answers")
     if is_follow_up:
         parent_response = participant_repo.get_response(conn, session_id, participant_id, current_q_id)
         triggers = set(session_repo.list_trigger_choice_ids(conn, question_id))

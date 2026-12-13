@@ -12,15 +12,15 @@ def question_set_exists(conn: sqlite3.Connection, question_set_id: str) -> bool:
     return row is not None
 
 
-def create_session(conn: sqlite3.Connection, session_id: str, question_set_id: str, title: str, updated_at: str) -> dict:
+def create_session(conn: sqlite3.Connection, session_id: str, question_set_id: str, title: str, updated_at: str, group_code: str | None = None) -> dict:
     """Insert a new session in LOBBY state and return it as a dict."""
     with conn:
         conn.execute(
             """
-            INSERT INTO sessions (id, question_set_id, title, status, current_question_id, updated_at)
-            VALUES (?, ?, ?, 'LOBBY', NULL, ?)
+            INSERT INTO sessions (id, question_set_id, title, group_code, status, current_question_id, updated_at)
+            VALUES (?, ?, ?, ?, 'LOBBY', NULL, ?)
             """,
-            (session_id, question_set_id, title, updated_at),
+            (session_id, question_set_id, title, group_code, updated_at),
         )
     row = get_session(conn, session_id)
     assert row is not None
@@ -31,7 +31,7 @@ def get_session(conn: sqlite3.Connection, session_id: str) -> dict | None:
     """Fetch a session row by ID, or None if not found."""
     row = conn.execute(
         """
-        SELECT id, question_set_id, title, status, current_question_id, updated_at
+        SELECT id, question_set_id, title, group_code, status, current_question_id, updated_at
         FROM sessions
         WHERE id = ?
         """,
@@ -41,10 +41,10 @@ def get_session(conn: sqlite3.Connection, session_id: str) -> dict | None:
 
 
 def list_questions_for_set(conn: sqlite3.Connection, question_set_id: str) -> list[dict]:
-    """Return the main (host-stepped) questions of a set ordered by order_index; follow-ups are excluded."""
+    """Return the steps of a set (main questions and scene steps) ordered by order_index; follow-ups are excluded."""
     rows = conn.execute(
         """
-        SELECT id, question_set_id, order_index, type, text, image_path
+        SELECT id, question_set_id, order_index, type, text, image_path, scene_url
         FROM questions
         WHERE question_set_id = ? AND parent_question_id IS NULL
         ORDER BY order_index ASC

@@ -60,6 +60,14 @@ def build_session_stats(conn: sqlite3.Connection, session_id: str) -> SessionSta
 
     question = participant_repo.get_question(conn, current_q_id)
     assert question is not None
+    if question["type"] == "scene":  # nothing to answer: no results, no completion
+        return SessionStatsResponse(
+            session_id=session_id,
+            current_question_id=current_q_id,
+            total_participants=total_participants,
+            answered_count=0,
+            results=None,
+        )
     answered_count, results, follow_ups, complete = _question_stats(conn, session_id, question)
 
     return SessionStatsResponse(
@@ -102,7 +110,8 @@ def build_summary(conn: sqlite3.Connection, session_id: str) -> SessionSummaryRe
         raise SessionNotFoundError(f"Session '{session_id}' not found")
     locked = set(session_repo.list_locked_question_ids(conn, session_id))
     questions = []
-    for index, question in enumerate(session_repo.list_questions_for_set(conn, session["question_set_id"]), start=1):
+    asked = [q for q in session_repo.list_questions_for_set(conn, session["question_set_id"]) if q["type"] != "scene"]
+    for index, question in enumerate(asked, start=1):  # numbered among question steps, as the room saw them
         if question["id"] not in locked:
             continue
         answered_count, results, follow_ups, _ = _question_stats(conn, session_id, question)

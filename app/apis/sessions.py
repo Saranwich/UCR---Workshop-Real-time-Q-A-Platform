@@ -10,7 +10,7 @@ from app.config import Settings
 from app.database.db import get_db
 from app.realtime.manager import ALL_ROLES, ConnectionManager, EVENT_SESSION_UPDATED
 from app.schemas.realtime import SessionSummaryResponse
-from app.schemas.session import CreateSessionRequest, SessionStateResponse
+from app.schemas.session import CreateSessionRequest, JumpRequest, SessionStateResponse, StepResponse
 from app.services import session_service, stats_service
 from app.services.session_service import (
     EmptyQuestionSetError,
@@ -56,7 +56,7 @@ def _handle_domain_error(exc: Exception) -> HTTPException:
 def create_session_endpoint(payload: CreateSessionRequest, conn: sqlite3.Connection = Depends(get_db), settings: Settings = Depends(get_settings)) -> SessionStateResponse:
     """Create a new workshop session in LOBBY state."""
     try:
-        return session_service.create_session(conn, payload.question_set_id, payload.title, settings.static_dir)
+        return session_service.create_session(conn, payload.question_set_id, payload.title, settings.static_dir, payload.group_code)
     except QuestionSetNotFoundError as exc:
         raise _handle_domain_error(exc) from exc
 
@@ -75,6 +75,15 @@ def get_summary_endpoint(session_id: str, conn: sqlite3.Connection = Depends(get
     """Results of every locked question (public, same rules as the big screen) for the end-of-session recap."""
     try:
         return stats_service.build_summary(conn, session_id)
+    except SessionNotFoundError as exc:
+        raise _handle_domain_error(exc) from exc
+
+
+@router.get("/{session_id}/steps", response_model=list[StepResponse], dependencies=[Depends(require_host_pin)])
+def list_steps_endpoint(session_id: str, conn: sqlite3.Connection = Depends(get_db)) -> list[StepResponse]:
+    """The lineup in order, for the host's jump list (host only: it shows questions not asked yet)."""
+    try:
+        return session_service.list_steps(conn, session_id)
     except SessionNotFoundError as exc:
         raise _handle_domain_error(exc) from exc
 
@@ -101,6 +110,17 @@ async def next_question_endpoint(session_id: str, conn: sqlite3.Connection = Dep
     """Advance to the next question."""
     try:
         state = session_service.next_question(conn, session_id, settings.static_dir)
+    except (SessionNotFoundError, InvalidStateTransitionError) as exc:
+        raise _handle_domain_error(exc) from exc
+    await _broadcast_session_and_stats(ws_manager, conn, state)
+    return state
+
+
+@router.post("/{session_id}/jump", response_model=SessionStateResponse, dependencies=[Depends(require_host_pin)])
+async def jump_endpoint(session_id: str, payload: JumpRequest, conn: sqlite3.Connection = Depends(get_db), settings: Settings = Depends(get_settings), ws_manager: ConnectionManager = Depends(get_ws_manager)) -> SessionStateResponse:
+    """Move the room to any step of the lineup (for example back to a scene step), then on from there."""
+    try:
+        state = session_service.jump_to_step(conn, session_id, payload.question_id, settings.static_dir)
     except (SessionNotFoundError, InvalidStateTransitionError) as exc:
         raise _handle_domain_error(exc) from exc
     await _broadcast_session_and_stats(ws_manager, conn, state)
