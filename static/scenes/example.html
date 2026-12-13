@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Example scene</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-content: center; text-align: center;
+           font-family: system-ui, sans-serif; background: #ecfdf5; color: #064e3b; }
+    h1 { font-size: 56px; margin: 0 0 16px; }
+    p { font-size: 24px; margin: 6px 0; }
+    code { background: #d1fae5; padding: 2px 8px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <!-- Stand-in for a scenario-team page: shows that the link names the group (room) and the scene. -->
+  <h1 id="scene"></h1>
+  <p>กลุ่ม: <code id="room"></code></p>
+  <p>หน้านี้เป็นตัวอย่าง หน้าจริงของทีมฉากทัศน์จะอ่าน <code>room</code> กับ <code>scene</code> จากลิงก์แบบเดียวกัน</p>
+  <script>
+    const params = new URLSearchParams(location.search);
+    document.getElementById("scene").textContent = `ฉาก: ${params.get("scene") || "-"}`;
+    document.getElementById("room").textContent = params.get("room") || "(ซ้อม ไม่ระบุกลุ่ม)";
+  </script>
+</body>
+</html>

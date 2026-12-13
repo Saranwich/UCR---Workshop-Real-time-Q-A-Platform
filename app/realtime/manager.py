@@ -49,6 +49,11 @@ class ConnectionManager:
             return 0
         return sum(len(sockets) for sockets in session_roles.values())
 
+    async def broadcast_stats(self, session_id: str, host_stats: Any, screen_stats: Any) -> None:
+        """Send the full stats to host sockets and the redacted copy to screen sockets."""
+        await self.broadcast_to_roles(session_id, (ROLE_HOST,), EVENT_STATS_UPDATED, host_stats.model_dump())
+        await self.broadcast_to_roles(session_id, (ROLE_SCREEN,), EVENT_STATS_UPDATED, screen_stats.model_dump())
+
     async def broadcast_to_roles(self, session_id: str, roles: Iterable[str], event: str, data: dict) -> None:
         """Broadcast a JSON event payload to all sockets in the specified roles for a session."""
         session_roles = self._connections.get(session_id)

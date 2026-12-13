@@ -27,16 +27,21 @@
       <div class="q-header">
         <span id="q-progress">Question 1 / 1</span>
         <span id="answered-stat">Answered: 0 / 0</span>
-        <span id="lock-badge" class="badge" hidden>LOCKED</span>
+        <span id="lock-badge" class="badge" hidden>ปิดรับคำตอบแล้ว</span>
       </div>
       <h2 id="q-text" class="q-text"></h2>
       <img id="q-img" class="q-img" hidden alt="Question image">
       <div id="results-container" class="results"></div>
     </section>
 
+    <section id="scene-view" hidden>
+      <iframe id="scene-frame" class="scene-frame" title="ฉากจากทีมฉากทัศน์"></iframe>
+    </section>
+
     <section id="ended-view" class="panel" hidden>
-      <h2>Workshop Ended</h2>
-      <p>Thank you for participating!</p>
+      <h2>จบกิจกรรมแล้ว ขอบคุณทุกคนครับ</h2>
+      <p>สรุปผลทุกข้อที่ปิดรับคำตอบแล้ว</p>
+      <div id="summary-container" class="summary"></div>
     </section>
   </main>
 
