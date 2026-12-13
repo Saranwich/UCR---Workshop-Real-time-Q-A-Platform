@@ -1,0 +1,29 @@
+{
+  "id": "scene_lineup",
+  "name": "Lineup with scene steps (sample)",
+  "questions": [
+    {"id": "s_intro", "type": "scene", "text": "Scene 1: our community today", "url": "/static/scenes/example.html?room={group}&scene=intro"},
+    {"id": "q_hot", "type": "single_choice", "text": "On a very hot afternoon, where would you be?",
+     "choices": [
+       {"id": "home", "label": "At home"},
+       {"id": "shade", "label": "In a shaded spot"},
+       {"id": "cool", "label": "In the shared cool room"},
+       {"id": "other", "label": "Somewhere cooler"},
+       {"id": "unsure", "label": "Not sure"}
+     ],
+     "follow_ups": [
+       {"id": "q_hot_why", "type": "single_choice", "text": "What keeps you at home?", "show_if": ["home"],
+        "choices": [{"id": "far", "label": "Cool places are far"}, {"id": "care", "label": "Caring for someone"}, {"id": "fine", "label": "Home is fine"}]}
+     ]},
+    {"id": "s_change", "type": "scene", "text": "Scene 2: after the community changes", "url": "/static/scenes/example.html?room={group}&scene=change"},
+    {"id": "q_full", "type": "single_choice", "text": "The cool room is often full. What would you do?",
+     "choices": [
+       {"id": "early", "label": "Go early"},
+       {"id": "elders", "label": "Let elders and children in first"},
+       {"id": "home", "label": "Stay home"},
+       {"id": "share", "label": "Chip in so it opens longer"},
+       {"id": "other", "label": "Find another cool place"},
+       {"id": "unsure", "label": "Not sure"}
+     ]}
+  ]
+}

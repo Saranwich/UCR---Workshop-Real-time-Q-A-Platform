@@ -64,6 +64,24 @@ In the import JSON, nest them under the main question with `show_if` listing the
 
 Existing databases get the new `questions.parent_question_id` column automatically on startup.
 
+## Scene Steps, Groups and Jumping
+
+A lineup can mix question steps with **scene steps**: pages from the scenario team shown full screen on the big screen. One **Next** walks through both.
+
+- **Scene step:** the big screen shows the page at the step's `url` in a full-screen frame. Phones show "ดูที่จอใหญ่" and the scene title. A scene takes no answers and cannot be locked.
+- **Groups:** when creating a session the host picks its group: `lf` (หลังแฟลตร่วมพัฒนา), `krt` (คนรักถิ่น), `agency` (หน่วยงาน), or none for a practice session. `{group}` in a scene `url` is replaced with it, so the same lineup opens `?room=lf` in one room and `?room=krt` in the other. A practice session leaves it empty.
+- **Jumping:** the host's step list jumps to any step, for example back to a scene to explain again. The first jump remembers where the host was; **กลับไปขั้นที่ค้างไว้** goes back there. This lives in the host's browser tab (`sessionStorage`), not on the server.
+- **Jumping back to a revealed question:** it stays locked. Phones show their own answer, read-only.
+- **Scenario pages:** put them in `static/scenes/` (served at `/static/scenes/...`; Docker mounts `./static`). The page is chosen entirely by its link, so a scenario page should read `room` and `scene` from its URL. `static/scenes/example.html` is a stand-in page that shows both.
+
+In the import JSON a scene step has `type: "scene"`, a title in `text`, and a `url` (see `samples/scene_lineup.json`):
+
+```json
+{ "id": "s_intro", "type": "scene", "text": "นี่คือชุมชนของเรา", "url": "/static/scenes/example.html?room={group}&scene=intro" }
+```
+
+Main questions and scene steps are numbered together ("ขั้นที่ 3 / 16"); the summary numbers question steps only. Existing databases get `questions.scene_url` and `sessions.group_code` on startup.
+
 ## Running Tests & 40-User Concurrency Check
 
 - **Automated test suite (T1–T6):**
