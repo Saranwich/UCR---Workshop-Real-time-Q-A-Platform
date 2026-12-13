@@ -41,7 +41,7 @@ def test_old_four_choice_database_is_rebuilt_with_its_data(tmp_path: Path) -> No
         old.execute("INSERT INTO question_sets VALUES ('s', 'S', 't')")
         old.execute("INSERT INTO questions (id, question_set_id, order_index, type, text) VALUES ('q', 's', 1, 'single_choice', 'Q')")
         old.executemany("INSERT INTO choices (question_id, id, order_index, label) VALUES ('q', ?, ?, ?)", [("a", 1, "A"), ("b", 2, "B")])
-        old.execute("INSERT INTO sessions VALUES ('x', 's', 'X', 'IN_PROGRESS', 'q', 't')")
+        old.execute("INSERT INTO sessions (id, question_set_id, title, status, current_question_id, updated_at) VALUES ('x', 's', 'X', 'IN_PROGRESS', 'q', 't')")
         old.execute("INSERT INTO participants VALUES ('p', 'x', 30, 't')")
         old.execute("INSERT INTO responses (session_id, participant_id, question_id, updated_at) VALUES ('x', 'p', 'q', 't')")
         old.execute("INSERT INTO response_choices VALUES (1, 'q', 'b')")

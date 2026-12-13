@@ -161,6 +161,8 @@ def test_old_database_gets_the_new_column(tmp_path: Path) -> None:
             "CREATE TABLE questions (id TEXT PRIMARY KEY, question_set_id TEXT NOT NULL, order_index INTEGER NOT NULL,"
             " type TEXT NOT NULL, text TEXT NOT NULL, image_path TEXT, UNIQUE (question_set_id, order_index))"
         )
+        conn.execute("CREATE TABLE question_sets (id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL)")
+        conn.execute("INSERT INTO question_sets VALUES ('s', 'S', 't')")
         conn.execute("INSERT INTO questions VALUES ('q1', 's', 1, 'free_text', 'old', NULL)")
     for init in (init_db, manage_db.init_db):
         conn = init(db_path)
