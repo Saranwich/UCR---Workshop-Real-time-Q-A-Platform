@@ -6,6 +6,8 @@ import sqlite3
 from fastapi import Request
 from collections.abc import Iterator
 
+import schema_migrate
+
 logger = logging.getLogger(__name__)
 
 SCHEMA_PATH = Path(__file__).resolve().parents[2] / "schema.sql"
@@ -23,6 +25,7 @@ def init_db(db_path: Path | str) -> sqlite3.Connection:
     conn.execute("PRAGMA foreign_keys = ON;")
     conn.execute(f"PRAGMA busy_timeout = {BUSY_TIMEOUT_MS};")
     conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+    schema_migrate.migrate(conn)
     return conn
 
 

@@ -7,11 +7,12 @@ import uuid
 
 from app.database import session_repo
 from app.database.db import resolve_image_url
-from app.schemas.session import ChoiceResponse, QuestionResponse, SessionStateResponse
+from app.schemas.session import ChoiceResponse, FollowUpQuestionResponse, QuestionResponse, SessionStateResponse, StepResponse
 
 STATUS_LOBBY = "LOBBY"
 STATUS_IN_PROGRESS = "IN_PROGRESS"
 STATUS_ENDED = "ENDED"
+TYPE_SCENE = "scene"
 
 
 class SessionError(Exception):
@@ -47,6 +48,40 @@ def _require_session(conn: sqlite3.Connection, session_id: str) -> dict:
     return session
 
 
+def _choice_responses(conn: sqlite3.Connection, question_id: str, static_dir: Path) -> list[ChoiceResponse]:
+    return [
+        ChoiceResponse(
+            id=choice["id"],
+            order_index=choice["order_index"],
+            label=choice["label"],
+            image_url=resolve_image_url(choice["image_path"], static_dir, f"{question_id}:{choice['id']}"),
+        )
+        for choice in session_repo.list_choices_for_question(conn, question_id)
+    ]
+
+
+def _follow_up_responses(conn: sqlite3.Connection, question_id: str, static_dir: Path) -> list[FollowUpQuestionResponse]:
+    return [
+        FollowUpQuestionResponse(
+            id=follow_up["id"],
+            order_index=follow_up["order_index"],
+            type=follow_up["type"],
+            text=follow_up["text"],
+            image_url=resolve_image_url(follow_up["image_path"], static_dir, follow_up["id"]),
+            choices=_choice_responses(conn, follow_up["id"], static_dir),
+            show_if=follow_up["show_if"],
+        )
+        for follow_up in session_repo.list_follow_ups(conn, question_id)
+    ]
+
+
+def scene_url_for(question: dict, group_code: str | None) -> str | None:
+    """A scene step's link for one session: {group} becomes the session's group (empty for a practice session)."""
+    if question["type"] != TYPE_SCENE or not question.get("scene_url"):
+        return None
+    return question["scene_url"].replace("{group}", group_code or "")
+
+
 def _build_session_state(conn: sqlite3.Connection, session_id: str, static_dir: Path) -> SessionStateResponse:
     """Assemble the canonical SessionStateResponse directly from SQLite."""
     session = _require_session(conn, session_id)
@@ -61,16 +96,7 @@ def _build_session_state(conn: sqlite3.Connection, session_id: str, static_dir: 
         for position, question in enumerate(questions, start=1):
             if question["id"] == current_q_id:
                 current_q_index = position
-                raw_choices = session_repo.list_choices_for_question(conn, current_q_id)
-                choices = [
-                    ChoiceResponse(
-                        id=choice["id"],
-                        order_index=choice["order_index"],
-                        label=choice["label"],
-                        image_url=resolve_image_url(choice["image_path"], static_dir, f"{current_q_id}:{choice['id']}"),
-                    )
-                    for choice in raw_choices
-                ]
+                choices = _choice_responses(conn, current_q_id, static_dir)
                 current_q_response = QuestionResponse(
                     id=question["id"],
                     order_index=question["order_index"],
@@ -78,6 +104,8 @@ def _build_session_state(conn: sqlite3.Connection, session_id: str, static_dir: 
                     text=question["text"],
                     image_url=resolve_image_url(question["image_path"], static_dir, current_q_id),
                     choices=choices,
+                    follow_ups=_follow_up_responses(conn, current_q_id, static_dir),
+                    scene_url=scene_url_for(question, session["group_code"]),
                 )
                 break
 
@@ -85,6 +113,7 @@ def _build_session_state(conn: sqlite3.Connection, session_id: str, static_dir: 
         id=session["id"],
         question_set_id=session["question_set_id"],
         title=session["title"],
+        group_code=session["group_code"],
         status=session["status"],
         current_question_id=current_q_id,
         current_question_index=current_q_index,
@@ -96,13 +125,13 @@ def _build_session_state(conn: sqlite3.Connection, session_id: str, static_dir: 
     )
 
 
-def create_session(conn: sqlite3.Connection, question_set_id: str, title: str, static_dir: Path) -> SessionStateResponse:
+def create_session(conn: sqlite3.Connection, question_set_id: str, title: str, static_dir: Path, group_code: str | None = None) -> SessionStateResponse:
     """Create a new session in LOBBY state for an existing question set."""
     if not session_repo.question_set_exists(conn, question_set_id):
         raise QuestionSetNotFoundError(f"Question set '{question_set_id}' not found")
 
     session_id = uuid.uuid4().hex[:8]
-    session_repo.create_session(conn, session_id, question_set_id, title, _utc_now())
+    session_repo.create_session(conn, session_id, question_set_id, title, _utc_now(), group_code)
     return _build_session_state(conn, session_id, static_dir)
 
 
@@ -157,6 +186,28 @@ def prev_question(conn: sqlite3.Connection, session_id: str, static_dir: Path) -
     return _step_question(conn, session_id, static_dir, delta=-1)
 
 
+def jump_to_step(conn: sqlite3.Connection, session_id: str, question_id: str, static_dir: Path) -> SessionStateResponse:
+    """Move the room to any step of the lineup, out of order (locked questions stay locked)."""
+    session = _require_session(conn, session_id)
+    if session["status"] != STATUS_IN_PROGRESS:
+        raise InvalidStateTransitionError(f"Cannot change step while session is '{session['status']}'")
+    step_ids = [q["id"] for q in session_repo.list_questions_for_set(conn, session["question_set_id"])]
+    if question_id not in step_ids:
+        raise InvalidStateTransitionError(f"'{question_id}' is not a step of this session's lineup")
+
+    session_repo.update_session_state(conn, session_id, STATUS_IN_PROGRESS, question_id, _utc_now())
+    return _build_session_state(conn, session_id, static_dir)
+
+
+def list_steps(conn: sqlite3.Connection, session_id: str) -> list[StepResponse]:
+    """The session's lineup in order, for the host's jump list."""
+    session = _require_session(conn, session_id)
+    return [
+        StepResponse(index=index, id=q["id"], type=q["type"], text=q["text"])
+        for index, q in enumerate(session_repo.list_questions_for_set(conn, session["question_set_id"]), start=1)
+    ]
+
+
 def lock_current_question(conn: sqlite3.Connection, session_id: str, static_dir: Path) -> SessionStateResponse:
     """Permanently lock the current question (idempotent)."""
     session = _require_session(conn, session_id)
@@ -166,6 +217,9 @@ def lock_current_question(conn: sqlite3.Connection, session_id: str, static_dir:
     current_q_id = session["current_question_id"]
     if current_q_id is None:
         raise InvalidStateTransitionError("Session has no active question to lock")
+    current = session_repo.list_questions_for_set(conn, session["question_set_id"])
+    if any(q["id"] == current_q_id and q["type"] == TYPE_SCENE for q in current):
+        raise InvalidStateTransitionError("A scene step has no answers to lock")
 
     session_repo.lock_question(conn, session_id, current_q_id, _utc_now())
     return _build_session_state(conn, session_id, static_dir)

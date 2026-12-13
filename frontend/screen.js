@@ -21,6 +21,9 @@
   const resultsContainer = document.getElementById("results-container");
 
   const endedView = document.getElementById("ended-view");
+  const sceneView = document.getElementById("scene-view");
+  const sceneFrame = document.getElementById("scene-frame");
+  const summaryContainer = document.getElementById("summary-container");
 
   const joinUrl = `${window.location.origin}/s/${encodeURIComponent(sessionId)}`;
   qrImg.src = `/api/sessions/${encodeURIComponent(sessionId)}/qr.svg`;
@@ -33,6 +36,15 @@
     lobbyView.hidden = view !== lobbyView;
     questionView.hidden = view !== questionView;
     endedView.hidden = view !== endedView;
+    sceneView.hidden = view !== sceneView;
+    document.body.classList.toggle("scene-mode", view === sceneView);
+  }
+
+  // Only reload the scene page when the link changes, so a repeat broadcast does not restart it.
+  function showScene(url) {
+    const target = new URL(url, window.location.origin).href;
+    if (sceneFrame.src !== target) sceneFrame.src = target;
+    showOnly(sceneView);
   }
 
   function renderSession(state) {
@@ -44,11 +56,16 @@
     }
     if (state.status === "ENDED") {
       showOnly(endedView);
+      renderSummary();
+      return;
+    }
+    if (state.current_question && state.current_question.type === "scene") {
+      showScene(state.current_question.scene_url);
       return;
     }
     if (state.current_question) {
       showOnly(questionView);
-      qProgressEl.textContent = `Question ${state.current_question_index} / ${state.total_questions}`;
+      qProgressEl.textContent = `ขั้นที่ ${state.current_question_index} / ${state.total_questions}`;
       lockBadgeEl.hidden = !state.is_current_question_locked;
       qTextEl.textContent = state.current_question.text;
 
@@ -61,51 +78,45 @@
     }
   }
 
+  const { el, renderQuestionResults } = window.Results;
+
   function renderStats(stats) {
     participantsCountEl.textContent = `Participants: ${stats.total_participants}`;
     lobbyCountEl.textContent = String(stats.total_participants);
-    answeredStatEl.textContent = `Answered: ${stats.answered_count} / ${stats.total_participants}`;
+    const hasFollowUps = (stats.follow_ups || []).length > 0 || stats.complete_count !== stats.answered_count;
+    answeredStatEl.textContent = hasFollowUps
+      ? `ตอบแล้ว ${stats.answered_count} / ${stats.total_participants} คน · ตอบครบรวมคำถามต่อ ${stats.complete_count} คน`
+      : `ตอบแล้ว ${stats.answered_count} / ${stats.total_participants} คน`;
 
     resultsContainer.replaceChildren();
-    if (!stats.results) {
+    if (stats.current_question_id === null) {
       return;
     }
-
-    if (stats.results.question_type === "free_text") {
-      for (const answer of stats.results.free_text_answers) {
-        const div = document.createElement("div");
-        div.className = "text-answer";
-        div.textContent = answer;
-        resultsContainer.appendChild(div);
-      }
+    if (!stats.revealed) {
+      // Results stay hidden while people answer so nobody follows the crowd.
+      const wait = el("div", "waiting");
+      wait.append(el("p", "big", `ตอบแล้ว ${stats.answered_count} / ${stats.total_participants} คน`),
+                  el("p", "", "ผลจะขึ้นเมื่อผู้จัดปิดรับคำตอบ"));
+      resultsContainer.appendChild(wait);
       return;
     }
+    if (stats.results) {
+      renderQuestionResults(resultsContainer, stats.results, stats.answered_count, stats.follow_ups);
+    }
+  }
 
-    const totalBase = Math.max(stats.answered_count, 1);
-    for (const item of stats.results.choice_counts) {
-      const row = document.createElement("div");
-      row.className = "bar-row";
-
-      const labelRow = document.createElement("div");
-      labelRow.className = "bar-label";
-      const left = document.createElement("span");
-      left.textContent = item.label;
-      const right = document.createElement("strong");
-      right.textContent = String(item.count);
-      labelRow.appendChild(left);
-      labelRow.appendChild(right);
-
-      const track = document.createElement("div");
-      track.className = "bar-track";
-      const fill = document.createElement("div");
-      fill.className = "bar-fill";
-      const pct = Math.min(100, Math.round((item.count / totalBase) * 100));
-      fill.style.width = `${pct}%`;
-      track.appendChild(fill);
-
-      row.appendChild(labelRow);
-      row.appendChild(track);
-      resultsContainer.appendChild(row);
+  async function renderSummary() {
+    summaryContainer.replaceChildren();
+    const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/summary`);
+    if (!res.ok) return;
+    const summary = await res.json();
+    for (const q of summary.questions) {
+      const section = el("section", "summary-question");
+      section.append(el("h3", "", `ข้อ ${q.index}: ${q.text}`), el("p", "", `ตอบ ${q.answered_count} คน`));
+      const results = el("div", "results");
+      renderQuestionResults(results, q.results, q.answered_count, q.follow_ups);
+      section.appendChild(results);
+      summaryContainer.appendChild(section);
     }
   }
 
