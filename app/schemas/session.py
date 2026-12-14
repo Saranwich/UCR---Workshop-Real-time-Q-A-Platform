@@ -1,9 +1,12 @@
 from pydantic import BaseModel, field_validator
 from typing import Literal
 
+GroupCode = Literal["lf", "krt", "agency"]
+
 class CreateSessionRequest(BaseModel):
     question_set_id: str
     title: str
+    group_code: GroupCode | None = None  # None for a practice session
 
     @field_validator("question_set_id", "title")
     @classmethod
@@ -19,18 +22,39 @@ class ChoiceResponse(BaseModel):
     label: str
     image_url: str | None = None
 
-class QuestionResponse(BaseModel):
+class FollowUpQuestionResponse(BaseModel):
     id: str
     order_index: int
     type: Literal["single_choice", "multi_select", "free_text"]
     text: str
     image_url: str | None = None
     choices: list[ChoiceResponse]
+    show_if: list[str]  # parent choice IDs that reveal this follow-up
+
+class QuestionResponse(BaseModel):
+    id: str
+    order_index: int
+    type: Literal["single_choice", "multi_select", "free_text", "scene"]
+    text: str  # for a scene step: its title
+    image_url: str | None = None
+    choices: list[ChoiceResponse]
+    follow_ups: list[FollowUpQuestionResponse] = []
+    scene_url: str | None = None  # scene steps only, with {group} already replaced
+
+class JumpRequest(BaseModel):
+    question_id: str
+
+class StepResponse(BaseModel):
+    index: int
+    id: str
+    type: Literal["single_choice", "multi_select", "free_text", "scene"]
+    text: str
 
 class SessionStateResponse(BaseModel):
     id: str
     question_set_id: str
     title: str
+    group_code: GroupCode | None = None
     status: Literal["LOBBY", "IN_PROGRESS", "ENDED"]
     current_question_id: str | None = None
     current_question_index: int | None = None

@@ -1,0 +1,206 @@
+/* Shared look for every page. Warm paper and ink; one accent (cool teal, the shared cool room);
+   heat orange only for "closed" / attention states. */
+:root {
+  --paper: #faf6f0;
+  --app: #f5f0e9;
+  --surface: #ffffff;
+  --surface-2: #faf7f3;
+  --ink: #221c17;
+  --ink-2: #5b5048;
+  --ink-3: #8a7f76;
+  --line: rgba(34, 28, 23, 0.1);
+  --line-strong: rgba(34, 28, 23, 0.18);
+  --track: #efe8df;
+  --bar: #c9bcad;
+
+  --accent: #0e7490;
+  --accent-hover: #0b6680;
+  --accent-ink: #0b5e74;
+  --accent-soft: #e2f0f2;
+  --heat: #e8590c;
+  --heat-ink: #b8400d;
+  --heat-soft: #fcebdf;
+  --ok: #2f7d4f;
+  --ok-soft: #e5f2e9;
+  --danger: #b42318;
+  --danger-soft: #fdecea;
+
+  --r-control: 10px;
+  --r-card: 16px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --font: "IBM Plex Sans Thai", "Noto Sans Thai", "Sarabun", "Leelawadee UI", Tahoma, system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  color: var(--ink);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+a {
+  color: var(--accent-ink);
+  text-underline-offset: 3px;
+}
+
+button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 15px/1.3 var(--font);
+  cursor: pointer;
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
+}
+
+button:hover:not(:disabled) {
+  background: var(--surface-2);
+  border-color: rgba(34, 28, 23, 0.28);
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: transparent;
+}
+
+label {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+input,
+select,
+textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 16px/1.4 var(--font);
+  transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 8px;
+  background: var(--heat-soft);
+  color: var(--heat-ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.badge.done {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.error {
+  color: var(--danger);
+  font-weight: 500;
+}
+
+/* Live connection dot next to a status text. */
+.status-dot::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  vertical-align: 1px;
+}
+
+.status-dot.live::before {
+  background: var(--ok);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Choice colours: each answer keeps one colour and number on the phone and on the big screen,
+   so people can say "the orange one" or "number 2". Colour-blind-friendly hues (Okabe-Ito),
+   always paired with the number. */
+[data-c="1"] { --c: #0072b2; --c-ink: #ffffff; --c-soft: #e3eff7; }
+[data-c="2"] { --c: #e69f00; --c-ink: #221c17; --c-soft: #fdf2db; }
+[data-c="3"] { --c: #009e73; --c-ink: #ffffff; --c-soft: #e0f3ec; }
+[data-c="4"] { --c: #cc79a7; --c-ink: #221c17; --c-soft: #f8e9f1; }
+[data-c="5"] { --c: #d55e00; --c-ink: #ffffff; --c-soft: #fbe7d9; }
+[data-c="6"] { --c: #56b4e9; --c-ink: #221c17; --c-soft: #e5f3fc; }
+
+.choice-num {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.75em;
+  height: 1.75em;
+  border-radius: 50%;
+  background: var(--c, var(--ink-3));
+  color: var(--c-ink, #ffffff);
+  font-weight: 600;
+  font-size: 0.95em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}

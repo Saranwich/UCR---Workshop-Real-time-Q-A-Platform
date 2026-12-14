@@ -4,6 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Host Control Panel — UCR Workshop</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/assets/theme.css">
   <link rel="stylesheet" href="/assets/host.css">
 </head>
 <body>
@@ -20,6 +24,14 @@
           <h3>Create New Session</h3>
           <label>Question Set ID <input type="text" id="question-set-id" placeholder="demo1" required></label>
           <label>Title <input type="text" id="session-title" placeholder="UCR Workshop 19 Dec" required></label>
+          <label>กลุ่ม
+            <select id="session-group">
+              <option value="">ซ้อม (ไม่ระบุกลุ่ม)</option>
+              <option value="lf">หลังแฟลตร่วมพัฒนา (lf)</option>
+              <option value="krt">คนรักถิ่น (krt)</option>
+              <option value="agency">หน่วยงาน (agency)</option>
+            </select>
+          </label>
           <button type="submit">Create Session</button>
         </form>
         <form id="load-form" class="box">
@@ -28,6 +40,16 @@
           <button type="submit">Connect</button>
         </form>
       </div>
+      <form id="combined-form" class="box">
+        <h3>สรุปรวมทุกกลุ่ม</h3>
+        <p class="meta">ใส่ Session ID ของแต่ละกลุ่ม (ช่องว่างได้) ระบบจำ session ล่าสุดของแต่ละกลุ่มที่เปิดจากเครื่องนี้ไว้ให้</p>
+        <div class="grid-3">
+          <label>หลังแฟลตร่วมพัฒนา (lf) <input type="text" id="combined-lf"></label>
+          <label>คนรักถิ่น (krt) <input type="text" id="combined-krt"></label>
+          <label>หน่วยงาน (agency) <input type="text" id="combined-agency"></label>
+        </div>
+        <button type="submit">เปิดสรุปรวม</button>
+      </form>
       <p id="error-msg" class="error" hidden></p>
     </section>
 
@@ -37,8 +59,9 @@
           <h2 id="title-display">Session</h2>
           <p class="meta">
             Session ID: <strong id="sid-display"></strong> |
+            กลุ่ม: <strong id="group-display">-</strong> |
             Status: <strong id="status-display"></strong> |
-            WS: <strong id="ws-status">Connecting...</strong>
+            WS: <strong id="ws-status" class="status-dot">Connecting...</strong>
           </p>
         </div>
         <div class="links">
@@ -50,22 +73,31 @@
       <div class="controls">
         <button id="btn-start" type="button">Start</button>
         <button id="btn-prev" type="button">Prev</button>
-        <button id="btn-lock" type="button">Lock Question</button>
+        <button id="btn-lock" type="button" title="ปิดรับคำตอบข้อนี้ แล้วขึ้นผลบนจอใหญ่">Lock &amp; Reveal</button>
         <button id="btn-next" type="button">Next</button>
         <button id="btn-end" type="button" class="danger">End Session</button>
+        <button id="btn-return" type="button" class="return" hidden></button>
       </div>
 
       <div class="stats-bar">
         <span>Participants: <strong id="total-participants">0</strong></span>
         <span>Answered: <strong id="answered-count">0</strong></span>
-        <span>Question: <strong id="question-progress">-</strong></span>
-        <span id="lock-badge" class="badge" hidden>LOCKED</span>
+        <span>ตอบครบทั้งข้อ (รวมคำถามต่อ): <strong id="complete-count">0</strong></span>
+        <span id="complete-badge" class="badge" hidden></span>
+        <span>ขั้นที่: <strong id="question-progress">-</strong></span>
+        <span id="lock-badge" class="badge" hidden>ปิดรับแล้ว · ผลขึ้นจอใหญ่</span>
       </div>
 
       <div id="question-box" class="box">
         <p id="question-text">Waiting in LOBBY...</p>
+        <ul id="follow-up-list" class="follow-up-list" hidden></ul>
         <img id="question-img" class="q-img" hidden alt="Question image">
         <div id="results-box"></div>
+      </div>
+
+      <div class="box">
+        <h3>ลำดับขั้น (กดเพื่อกระโดดไปขั้นนั้น)</h3>
+        <ol id="step-list" class="step-list"></ol>
       </div>
     </section>
   </main>

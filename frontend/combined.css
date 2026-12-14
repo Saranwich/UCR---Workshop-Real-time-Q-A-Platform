@@ -1,0 +1,84 @@
+/* Combined summary: the groups side by side, question by question. Builds on screen.css. */
+.combined {
+  max-width: 1600px;
+}
+
+.combined-section {
+  margin-bottom: 64px;
+}
+
+.combined-section > h2 {
+  margin: 0 0 24px;
+  font-size: 36px;
+}
+
+.combined-question {
+  margin-bottom: 40px;
+}
+
+.combined-question h3 {
+  max-width: 36em;
+  margin: 0 0 16px;
+  font-size: 28px;
+}
+
+.side-by-side {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 24px;
+}
+
+.group-column {
+  padding: 20px 24px 24px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface-2);
+}
+
+.group-column h4 {
+  margin: 0 0 2px;
+  font-size: 22px;
+  color: var(--accent-ink);
+}
+
+.group-column > p {
+  margin: 0 0 16px;
+  font-size: 18px;
+  color: var(--ink-2);
+}
+
+.group-column .bar-row {
+  padding: 12px 18px;
+}
+
+.group-column .bar-label {
+  font-size: 20px;
+}
+
+.group-column .bar-label strong {
+  font-size: 19px;
+}
+
+.group-column .top-tag {
+  font-size: 15px;
+  vertical-align: 2px;
+}
+
+.group-column .text-answer {
+  font-size: 20px;
+}
+
+.group-column > p.not-revealed {
+  margin: 0;
+  color: var(--ink-3);
+}
+
+.combined-section > p.not-revealed {
+  font-size: 20px;
+  color: var(--ink-3);
+}
+
+.combined-error {
+  font-size: 20px;
+  color: var(--danger);
+}
