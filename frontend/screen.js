@@ -47,8 +47,11 @@
     showOnly(sceneView);
   }
 
+  let currentQuestion = null;  // the question on screen, to show its choices while people answer
+
   function renderSession(state) {
     titleEl.textContent = state.title;
+    currentQuestion = state.current_question;
 
     if (state.status === "LOBBY") {
       showOnly(lobbyView);
@@ -93,16 +96,53 @@
       return;
     }
     if (!stats.revealed) {
-      // Results stay hidden while people answer so nobody follows the crowd.
-      const wait = el("div", "waiting");
-      wait.append(el("p", "big", `ตอบแล้ว ${stats.answered_count} / ${stats.total_participants} คน`),
-                  el("p", "", "ผลจะขึ้นเมื่อผู้จัดปิดรับคำตอบ"));
-      resultsContainer.appendChild(wait);
+      // Results stay hidden while people answer so nobody follows the crowd; the room sees the choices
+      // in the same colours and numbers as on their phones, and how many have answered.
+      resultsContainer.appendChild(waitingView(stats));
       return;
     }
     if (stats.results) {
       renderQuestionResults(resultsContainer, stats.results, stats.answered_count, stats.follow_ups);
     }
+  }
+
+  const HOW_TO_ANSWER = {
+    single_choice: "เลือก 1 ข้อบนมือถือ",
+    multi_select: "เลือกได้หลายข้อบนมือถือ",
+    free_text: "พิมพ์คำตอบบนมือถือ",
+  };
+
+  function waitingView(stats) {
+    const wait = el("div", "waiting");
+    const q = currentQuestion && currentQuestion.id === stats.current_question_id ? currentQuestion : null;
+    if (q && q.choices && q.choices.length) {
+      const grid = el("ol", "choice-grid");
+      q.choices.forEach((choice, i) => {
+        const item = el("li", "choice-card");
+        item.dataset.c = String(i + 1);
+        item.append(el("span", "choice-num", String(i + 1)), el("span", "", choice.label));
+        grid.appendChild(item);
+      });
+      wait.appendChild(grid);
+    }
+
+    const total = stats.total_participants;
+    const answered = stats.answered_count;
+    const progress = el("div", "answer-progress");
+    const count = el("p", "answer-count");
+    if (total === 0) {
+      count.textContent = "ยังไม่มีคนเข้าร่วม";
+    } else {
+      count.append(el("strong", "", String(answered)), ` จาก ${total} คนตอบแล้ว`);
+    }
+    const track = el("div", "answer-track");
+    const fill = el("div", "answer-fill");
+    fill.style.width = `${total ? Math.round((answered / total) * 100) : 0}%`;
+    track.appendChild(fill);
+    const hint = el("p", "answer-hint", `${(q && HOW_TO_ANSWER[q.type]) || "ตอบบนมือถือ"} · ผลจะขึ้นเมื่อผู้จัดปิดรับคำตอบ`);
+    progress.append(count, track, hint);
+    wait.appendChild(progress);
+    return wait;
   }
 
   async function renderSummary() {

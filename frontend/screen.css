@@ -216,27 +216,88 @@ body {
   font-size: clamp(15px, 1.2vw, 19px);
 }
 
-/* While people answer: only the count, results stay hidden. */
+/* While people answer: the choices (same colours and numbers as on the phones) and how many have answered;
+   results stay hidden until the host locks the question. */
+#question-view:has(.waiting) #answered-stat {
+  display: none;
+}
+
 .waiting {
-  padding: clamp(28px, 6vh, 48px) 0;
-  border: 1px solid var(--line);
-  border-radius: 24px;
-  background: var(--surface);
-  text-align: center;
-  font-size: clamp(16px, 1.3vw, 21px);
-  color: var(--ink-2);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(20px, 3.5vh, 36px);
 }
 
-.waiting p {
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 12px;
   margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.waiting .big {
-  margin-bottom: 8px;
-  font-size: clamp(30px, 3vw, 52px);
-  font-weight: 600;
-  color: var(--ink);
+.choice-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: clamp(56px, 8vh, 84px);
+  padding: 12px clamp(16px, 1.4vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  font-size: clamp(17px, 1.55vw, 26px);
+  line-height: 1.4;
+}
+
+.choice-card .choice-num {
+  font-size: clamp(16px, 1.3vw, 22px);
+}
+
+.answer-progress {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 24px;
+  row-gap: 8px;
+  padding: clamp(16px, 2.4vh, 24px) clamp(18px, 1.6vw, 28px);
+  border-radius: var(--r-card);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.answer-count {
+  margin: 0;
+  font-size: clamp(16px, 1.35vw, 22px);
+  color: var(--ink-2);
   font-variant-numeric: tabular-nums;
+}
+
+.answer-count strong {
+  font-size: clamp(30px, 2.8vw, 48px);
+  line-height: 1;
+  color: var(--ink);
+}
+
+.answer-track {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.answer-fill {
+  height: 100%;
+  border-radius: 6px;
+  background: var(--accent);
+  transition: width 400ms var(--ease);
+}
+
+.answer-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: clamp(14px, 1.05vw, 17px);
+  color: var(--ink-3);
 }
 
 /* End of the session */
