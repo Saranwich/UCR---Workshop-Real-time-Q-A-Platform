@@ -3,14 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Participant — UCR Workshop</title>
+  <title>ร่วมตอบ · UCR Workshop</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/assets/theme.css">
   <link rel="stylesheet" href="/assets/participant.css">
 </head>
 <body>
   <main class="container">
     <header class="top-bar">
       <h1 id="session-title">Workshop Q&amp;A</h1>
-      <span id="conn-status" class="status-text">Offline</span>
+      <span id="conn-status" class="status-text status-dot">ออฟไลน์</span>
     </header>
 
     <section class="card" id="join-section" hidden>
@@ -20,14 +24,14 @@
         <label>อายุ (1–119)
           <input type="number" id="age-input" min="1" max="119" required inputmode="numeric">
         </label>
-        <button type="submit">Join Workshop</button>
+        <button type="submit">เข้าร่วม</button>
       </form>
       <p id="join-error" class="error" hidden></p>
     </section>
 
     <section class="card" id="lobby-section" hidden>
-      <h2>อยู่ในห้องรอ (LOBBY)</h2>
-      <p>รอผู้จัดกดเริ่มคำถามข้อแรก...</p>
+      <h2>รอเริ่มกิจกรรม</h2>
+      <p>เมื่อผู้จัดเริ่มข้อแรก คำถามจะขึ้นที่นี่เอง</p>
     </section>
 
     <section class="card scene-card" id="scene-section" hidden>
@@ -38,8 +42,8 @@
 
     <section class="card" id="question-section" hidden>
       <div class="q-meta">
-        <span id="q-progress">Question 1 / 1</span>
-        <span id="q-locked-badge" class="badge" hidden>LOCKED</span>
+        <span id="q-progress"></span>
+        <span id="q-locked-badge" class="badge" hidden>ปิดรับคำตอบแล้ว</span>
       </div>
       <h2 id="q-text"></h2>
       <img id="q-img" class="q-img" hidden alt="Question image">
@@ -47,7 +51,7 @@
       <form id="answer-form">
         <div id="choices-container"></div>
         <div id="text-container" hidden>
-          <textarea id="free-text-input" rows="4" placeholder="พิมพ์คำตอบของคุณที่นี่..."></textarea>
+          <textarea id="free-text-input" rows="4" placeholder="พิมพ์คำตอบ"></textarea>
         </div>
         <div class="actions">
           <button type="button" id="btn-back" class="secondary" hidden>← ย้อนกลับ</button>
@@ -60,7 +64,7 @@
     </section>
 
     <section class="card" id="wait-section" hidden>
-      <h2>ตอบครบแล้ว ✓</h2>
+      <h2>ส่งคำตอบแล้ว</h2>
       <p>รอเพื่อน ๆ ตอบให้ครบก่อน แล้วผู้จัดจะไปข้อถัดไปพร้อมกัน</p>
       <button type="button" id="btn-edit" class="secondary">แก้คำตอบ</button>
     </section>

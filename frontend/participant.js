@@ -240,11 +240,13 @@
 
     const proto = window.location.protocol === "https:" ? "wss" : "ws";
     const url = `${proto}://${window.location.host}/ws/sessions/${encodeURIComponent(sessionId)}?role=participant`;
-    connStatus.textContent = "Connecting...";
+    connStatus.textContent = "กำลังเชื่อมต่อ";
+    connStatus.classList.remove("live");
 
     ws = new WebSocket(url);
     ws.onopen = () => {
-      connStatus.textContent = "Live";
+      connStatus.textContent = "ออนไลน์";
+      connStatus.classList.add("live");
     };
     ws.onmessage = async (event) => {
       const msg = JSON.parse(event.data);
@@ -260,7 +262,8 @@
       }
     };
     ws.onclose = () => {
-      connStatus.textContent = "Reconnecting...";
+      connStatus.textContent = "กำลังเชื่อมต่อใหม่";
+      connStatus.classList.remove("live");
       reconnectTimer = setTimeout(async () => {
         if (participantId) {
           const ok = await syncState();

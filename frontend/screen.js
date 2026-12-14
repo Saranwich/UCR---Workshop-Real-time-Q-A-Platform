@@ -81,7 +81,7 @@
   const { el, renderQuestionResults } = window.Results;
 
   function renderStats(stats) {
-    participantsCountEl.textContent = `Participants: ${stats.total_participants}`;
+    participantsCountEl.textContent = `เข้าร่วม ${stats.total_participants} คน`;
     lobbyCountEl.textContent = String(stats.total_participants);
     const hasFollowUps = (stats.follow_ups || []).length > 0 || stats.complete_count !== stats.answered_count;
     answeredStatEl.textContent = hasFollowUps
@@ -127,11 +127,13 @@
     }
     const proto = window.location.protocol === "https:" ? "wss" : "ws";
     const url = `${proto}://${window.location.host}/ws/sessions/${encodeURIComponent(sessionId)}?role=screen`;
-    wsStatusEl.textContent = "Connecting...";
+    wsStatusEl.textContent = "กำลังเชื่อมต่อ";
+    wsStatusEl.classList.remove("live");
 
     ws = new WebSocket(url);
     ws.onopen = () => {
-      wsStatusEl.textContent = "Live";
+      wsStatusEl.textContent = "ออนไลน์";
+      wsStatusEl.classList.add("live");
     };
     ws.onmessage = (event) => {
       const msg = JSON.parse(event.data);
@@ -143,10 +145,12 @@
     };
     ws.onclose = (ev) => {
       if (ev.code === 4004) {
-        wsStatusEl.textContent = "Session not found";
+        wsStatusEl.textContent = "ไม่พบ session นี้";
+        wsStatusEl.classList.remove("live");
         return;
       }
-      wsStatusEl.textContent = "Reconnecting...";
+      wsStatusEl.textContent = "กำลังเชื่อมต่อใหม่";
+      wsStatusEl.classList.remove("live");
       reconnectTimer = setTimeout(connect, RECONNECT_DELAY_MS);
     };
   }

@@ -201,7 +201,7 @@
   function renderResults(container, results) {
     if (results.question_type === "free_text") {
       const heading = document.createElement("h4");
-      heading.textContent = `Free-Text Answers (${results.free_text_answers.length})`;
+      heading.textContent = `คำตอบที่พิมพ์ (${results.free_text_answers.length})`;
       container.appendChild(heading);
 
       for (const ans of results.free_text_answers) {
@@ -269,10 +269,12 @@
     const proto = window.location.protocol === "https:" ? "wss" : "ws";
     const url = `${proto}://${window.location.host}/ws/sessions/${encodeURIComponent(sessionId)}?role=host&pin=${encodeURIComponent(getPin())}`;
     wsStatus.textContent = "Connecting...";
+    wsStatus.classList.remove("live");
 
     ws = new WebSocket(url);
     ws.onopen = () => {
       wsStatus.textContent = "Connected";
+      wsStatus.classList.add("live");
     };
     ws.onmessage = (event) => {
       const msg = JSON.parse(event.data);
@@ -294,6 +296,7 @@
         return;
       }
       wsStatus.textContent = "Reconnecting...";
+      wsStatus.classList.remove("live");
       reconnectTimer = setTimeout(() => {
         if (activeSessionId === sessionId) {
           connectWebSocket(sessionId);
