@@ -1,4 +1,4 @@
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from typing import Literal
 
 GroupCode = Literal["lf", "krt", "agency"]
@@ -49,6 +49,14 @@ class StepResponse(BaseModel):
     id: str
     type: Literal["single_choice", "multi_select", "free_text", "scene"]
     text: str
+    scene_url: str | None = None  # as stored, with {group} not yet filled in
+
+class ReorderStepsRequest(BaseModel):
+    question_ids: list[str] = Field(min_length=1)
+
+class AddSceneRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=200)
+    url: str = Field(min_length=1, max_length=1000)
 
 class SessionStateResponse(BaseModel):
     id: str

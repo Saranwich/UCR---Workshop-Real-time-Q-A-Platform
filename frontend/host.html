@@ -96,8 +96,18 @@
       </div>
 
       <div class="box">
-        <h3>ลำดับขั้น (กดเพื่อกระโดดไปขั้นนั้น)</h3>
+        <h3>ลำดับขั้น</h3>
+        <p class="meta">กดชื่อขั้นเพื่อไปขั้นนั้น · ลากที่ ⠿ เพื่อย้ายลำดับ (หรือกด ⠿ แล้วใช้ลูกศรขึ้นลง) · ลำดับนี้ใช้กับทุก session ที่ใช้ชุดคำถามเดียวกัน</p>
         <ol id="step-list" class="step-list"></ol>
+        <form id="scene-form" class="scene-form">
+          <h3>เพิ่มฉาก (หน้าที่ขึ้นเต็มจอใหญ่)</h3>
+          <div class="scene-form-row">
+            <label>ชื่อฉาก <input type="text" id="scene-text" placeholder="ฉาก 2: ถ้าชุมชนมีห้องแอร์" required maxlength="200"></label>
+            <label>ลิงก์หน้าฉาก <input type="text" id="scene-url" placeholder="/static/scenes/aircon.html?room={group}&amp;scene=2" required maxlength="1000"></label>
+            <button type="submit">เพิ่มฉาก</button>
+          </div>
+          <p class="meta">ฉากใหม่ต่อท้ายลำดับ แล้วลากไปวางตรงที่ต้องการ · <code>{group}</code> ในลิงก์จะกลายเป็น lf, krt หรือ agency ตามกลุ่มของ session</p>
+        </form>
       </div>
     </section>
   </main>

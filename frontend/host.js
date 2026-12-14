@@ -87,19 +87,58 @@
 
   function renderSteps() {
     const state = currentState;
-    stepList.replaceChildren(...steps.map((step) => {
+    // A re-render (after a move, or a lineup update from the server) must not drop the keyboard focus on a handle.
+    const focused = document.activeElement;
+    const focusedId = focused && focused.classList.contains("drag-handle") ? focused.closest(".step-item").dataset.id : null;
+    stepList.replaceChildren(...steps.map((step, position) => {
       const li = document.createElement("li");
+      li.className = "step-item";
+      li.draggable = true;
+      li.dataset.id = step.id;
+
+      const handle = document.createElement("button");
+      handle.type = "button";
+      handle.className = "drag-handle";
+      handle.textContent = "⠿";
+      handle.title = "ลากเพื่อย้าย หรือกดแล้วใช้ลูกศรขึ้นลง";
+      handle.setAttribute("aria-label", `ย้ายขั้นที่ ${step.index}`);
+      handle.addEventListener("keydown", (ev) => {
+        const delta = ev.key === "ArrowUp" ? -1 : ev.key === "ArrowDown" ? 1 : 0;
+        if (!delta || position + delta < 0 || position + delta >= steps.length) return;
+        ev.preventDefault();
+        const ids = steps.map((s) => s.id);
+        ids.splice(position + delta, 0, ids.splice(position, 1)[0]);
+        saveOrder(ids);
+      });
+      li.appendChild(handle);
+
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "step";
       btn.classList.toggle("current", state && step.id === state.current_question_id);
       btn.classList.toggle("locked", state && state.locked_question_ids.includes(step.id));
-      btn.textContent = `${step.type === "scene" ? "ฉาก" : "คำถาม"} · ${step.text}`;
+      btn.textContent = `${step.index}. ${step.type === "scene" ? "ฉาก" : "คำถาม"} · ${step.text}`;
       btn.disabled = !state || state.status !== "IN_PROGRESS" || step.id === state.current_question_id;
       btn.addEventListener("click", () => jumpTo(step.id));
       li.appendChild(btn);
+
+      if (step.type === "scene") {
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "step-remove";
+        remove.textContent = "ลบ";
+        remove.title = step.scene_url || "";
+        remove.setAttribute("aria-label", `ลบฉาก ${step.text}`);
+        remove.disabled = !!(state && step.id === state.current_question_id);
+        remove.addEventListener("click", () => removeScene(step.id));
+        li.appendChild(remove);
+      }
       return li;
     }));
+    if (focusedId) {
+      const handle = stepList.querySelector(`.step-item[data-id="${CSS.escape(focusedId)}"] .drag-handle`);
+      if (handle) handle.focus();
+    }
 
     const back = state && sessionStorage.getItem(returnKey(state.id));
     if (back && state.current_question_id === back) sessionStorage.removeItem(returnKey(state.id));
@@ -113,6 +152,79 @@
     steps = res.ok ? await res.json() : [];
     renderSteps();
   }
+
+  // Drag a step by its handle and drop it above or below another one.
+  let draggedId = null;
+  function dropSlot(ev) {
+    const li = ev.target.closest && ev.target.closest(".step-item");
+    if (!li || li.dataset.id === draggedId) return null;
+    const box = li.getBoundingClientRect();
+    return { li, after: ev.clientY > box.top + box.height / 2 };
+  }
+  function clearDropMarks() {
+    for (const li of stepList.querySelectorAll(".drop-before, .drop-after")) li.classList.remove("drop-before", "drop-after");
+  }
+  stepList.addEventListener("dragstart", (ev) => {
+    const li = ev.target.closest(".step-item");
+    if (!li) return;
+    draggedId = li.dataset.id;
+    li.classList.add("dragging");
+    ev.dataTransfer.effectAllowed = "move";
+    ev.dataTransfer.setData("text/plain", draggedId);
+  });
+  stepList.addEventListener("dragover", (ev) => {
+    if (!draggedId) return;
+    ev.preventDefault();
+    clearDropMarks();
+    const slot = dropSlot(ev);
+    if (slot) slot.li.classList.add(slot.after ? "drop-after" : "drop-before");
+  });
+  stepList.addEventListener("dragleave", (ev) => {
+    if (!stepList.contains(ev.relatedTarget)) clearDropMarks();
+  });
+  stepList.addEventListener("drop", (ev) => {
+    ev.preventDefault();
+    const slot = dropSlot(ev);
+    clearDropMarks();
+    if (!slot || !draggedId) return;
+    const ids = steps.map((s) => s.id).filter((id) => id !== draggedId);
+    const at = ids.indexOf(slot.li.dataset.id) + (slot.after ? 1 : 0);
+    ids.splice(at, 0, draggedId);
+    saveOrder(ids);
+  });
+  stepList.addEventListener("dragend", () => {
+    for (const li of stepList.querySelectorAll(".dragging")) li.classList.remove("dragging");
+    clearDropMarks();
+    draggedId = null;
+  });
+
+  async function saveOrder(ids) {
+    if (!activeSessionId) return;
+    const result = await hostFetch(`/api/sessions/${encodeURIComponent(activeSessionId)}/steps`, "PUT", { question_ids: ids });
+    if (!result) return;
+    steps = result;
+    renderSteps();
+  }
+
+  async function removeScene(questionId) {
+    if (!activeSessionId) return;
+    const result = await hostFetch(`/api/sessions/${encodeURIComponent(activeSessionId)}/steps/${encodeURIComponent(questionId)}`, "DELETE");
+    if (!result) return;
+    steps = result;
+    renderSteps();
+  }
+
+  document.getElementById("scene-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (!activeSessionId) return;
+    const text = document.getElementById("scene-text").value;
+    const url = document.getElementById("scene-url").value;
+    const result = await hostFetch(`/api/sessions/${encodeURIComponent(activeSessionId)}/steps/scene`, "POST", { text, url });
+    if (!result) return;
+    steps = result;
+    renderSteps();
+    ev.target.reset();
+  });
 
   async function jumpTo(questionId) {
     if (!activeSessionId || !currentState) return;
@@ -284,6 +396,7 @@
       const msg = JSON.parse(event.data);
       if (msg.event === "session_updated") {
         renderSession(msg.data);
+        loadSteps(msg.data.id); // another host may have rearranged the lineup
       } else if (msg.event === "stats_updated") {
         renderStats(msg.data);
       }

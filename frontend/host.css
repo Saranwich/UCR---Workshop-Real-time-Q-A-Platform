@@ -258,7 +258,8 @@ button.return:hover:not(:disabled) {
   flex-direction: column;
   gap: 4px;
   margin: 0;
-  padding-left: 28px;
+  padding-left: 0;
+  list-style: none;
   font-size: 14px;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
@@ -315,4 +316,103 @@ button.return:hover:not(:disabled) {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+/* Lineup editing: drag handle, remove button for scenes, drop marker, add-scene form. */
+.step-list li.step-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+}
+
+.step-item .step {
+  flex: 1;
+}
+
+.drag-handle,
+.step-remove {
+  flex: none;
+  min-height: 40px;
+  padding: 0 10px;
+  color: var(--ink-3);
+  font-size: 16px;
+}
+
+.drag-handle {
+  cursor: grab;
+  border-color: transparent;
+  background: transparent;
+  letter-spacing: 0;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
+}
+
+.step-remove {
+  font-size: 13px;
+  color: var(--danger);
+  border-color: var(--danger-soft);
+}
+
+.step-item.dragging {
+  opacity: 0.4;
+}
+
+.step-item.drop-before::before,
+.step-item.drop-after::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.step-item.drop-before::before {
+  top: -4px;
+}
+
+.step-item.drop-after::after {
+  bottom: -4px;
+}
+
+.scene-form {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.scene-form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.scene-form-row label {
+  margin-bottom: 0;
+}
+
+.scene-form .meta {
+  margin-top: 8px;
+}
+
+.scene-form code {
+  font-size: 13px;
+}
+
+@media (max-width: 720px) {
+  .scene-form-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Before Start (or after End) the steps cannot be jumped to, but the lineup must stay readable while arranging it. */
+.step:disabled {
+  opacity: 1;
+  color: var(--ink-2);
+  cursor: default;
 }

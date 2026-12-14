@@ -35,6 +35,10 @@ class InvalidStateTransitionError(SessionError):
     """Raised when an action violates the session state machine or bounds."""
 
 
+class InvalidLineupError(SessionError):
+    """Raised when a lineup edit names the wrong steps or a bad scene link."""
+
+
 def _utc_now() -> str:
     """Return current UTC timestamp in ISO-8601 format."""
     return datetime.now(timezone.utc).isoformat()
@@ -203,9 +207,73 @@ def list_steps(conn: sqlite3.Connection, session_id: str) -> list[StepResponse]:
     """The session's lineup in order, for the host's jump list."""
     session = _require_session(conn, session_id)
     return [
-        StepResponse(index=index, id=q["id"], type=q["type"], text=q["text"])
+        StepResponse(index=index, id=q["id"], type=q["type"], text=q["text"], scene_url=q.get("scene_url"))
         for index, q in enumerate(session_repo.list_questions_for_set(conn, session["question_set_id"]), start=1)
     ]
+
+
+def _check_scene_url(url: str) -> str:
+    """A scene link is a page on this server ("/static/...") or an http(s) address; nothing else goes in the iframe."""
+    url = url.strip()
+    if url.startswith("/") and not url.startswith("//"):
+        return url
+    if url.startswith(("http://", "https://")):
+        return url
+    raise InvalidLineupError("ลิงก์หน้าฉากต้องขึ้นต้นด้วย / (หน้าในแอปนี้) หรือ http:// หรือ https://")
+
+
+def reorder_steps(conn: sqlite3.Connection, session_id: str, question_ids: list[str]) -> str:
+    """Put the lineup of the session's question set in the given order; follow-ups stay right after their question.
+
+    The order belongs to the question set, so every session using that set follows it. Returns the set id.
+    """
+    session = _require_session(conn, session_id)
+    set_id = session["question_set_id"]
+    rows = session_repo.list_all_questions_for_set(conn, set_id)
+    step_ids = [r["id"] for r in rows if r["parent_question_id"] is None]
+    if len(question_ids) != len(set(question_ids)) or set(question_ids) != set(step_ids):
+        raise InvalidLineupError("ลำดับใหม่ต้องมีทุกขั้นของชุดนี้ ขั้นละครั้ง (ลองรีเฟรชหน้าแล้วลากใหม่)")
+    children: dict[str, list[str]] = {}
+    for r in rows:
+        if r["parent_question_id"] is not None:
+            children.setdefault(r["parent_question_id"], []).append(r["id"])
+    ordered: list[str] = []
+    for step_id in question_ids:
+        ordered.append(step_id)
+        ordered.extend(children.get(step_id, []))
+    session_repo.renumber_questions(conn, ordered)
+    return set_id
+
+
+def add_scene_step(conn: sqlite3.Connection, session_id: str, text: str, url: str) -> str:
+    """Append a scene step (a page shown in the big screen's iframe) to the end of the lineup. Returns the set id."""
+    session = _require_session(conn, session_id)
+    text = text.strip()
+    if not text:
+        raise InvalidLineupError("ใส่ชื่อฉากด้วย")
+    session_repo.insert_scene_step(conn, f"scene_{uuid.uuid4().hex[:8]}", session["question_set_id"], text, _check_scene_url(url))
+    return session["question_set_id"]
+
+
+def remove_scene_step(conn: sqlite3.Connection, session_id: str, question_id: str) -> str:
+    """Remove a scene step from the lineup, unless a running session is showing it right now. Returns the set id."""
+    session = _require_session(conn, session_id)
+    set_id = session["question_set_id"]
+    steps = {q["id"]: q for q in session_repo.list_questions_for_set(conn, set_id)}
+    step = steps.get(question_id)
+    if step is None or step["type"] != TYPE_SCENE:
+        raise InvalidLineupError("ลบได้เฉพาะขั้นฉาก คำถามลบไม่ได้เพราะอาจมีคำตอบแล้ว")
+    if any(s["current_question_id"] == question_id for s in session_repo.list_open_sessions_for_set(conn, set_id)):
+        raise InvalidStateTransitionError("มี session กำลังเปิดฉากนี้อยู่ ไปขั้นอื่นก่อนแล้วค่อยลบ")
+    if len(steps) == 1:
+        raise InvalidLineupError("ลบไม่ได้ เพราะจะไม่เหลือขั้นในลำดับเลย")
+    session_repo.delete_scene_step(conn, question_id)
+    return set_id
+
+
+def open_session_ids_for_set(conn: sqlite3.Connection, question_set_id: str) -> list[str]:
+    """Sessions that follow this set's lineup and are not over, to tell them the lineup changed."""
+    return [s["id"] for s in session_repo.list_open_sessions_for_set(conn, question_set_id)]
 
 
 def lock_current_question(conn: sqlite3.Connection, session_id: str, static_dir: Path) -> SessionStateResponse:
