@@ -179,3 +179,28 @@ textarea:focus {
     animation: none !important;
   }
 }
+
+/* Choice colours: each answer keeps one colour and number on the phone and on the big screen,
+   so people can say "the orange one" or "number 2". Colour-blind-friendly hues (Okabe-Ito),
+   always paired with the number. */
+[data-c="1"] { --c: #0072b2; --c-ink: #ffffff; --c-soft: #e3eff7; }
+[data-c="2"] { --c: #e69f00; --c-ink: #221c17; --c-soft: #fdf2db; }
+[data-c="3"] { --c: #009e73; --c-ink: #ffffff; --c-soft: #e0f3ec; }
+[data-c="4"] { --c: #cc79a7; --c-ink: #221c17; --c-soft: #f8e9f1; }
+[data-c="5"] { --c: #d55e00; --c-ink: #ffffff; --c-soft: #fbe7d9; }
+[data-c="6"] { --c: #56b4e9; --c-ink: #221c17; --c-soft: #e5f3fc; }
+
+.choice-num {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.75em;
+  height: 1.75em;
+  border-radius: 50%;
+  background: var(--c, var(--ink-3));
+  color: var(--c-ink, #ffffff);
+  font-weight: 600;
+  font-size: 0.95em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}

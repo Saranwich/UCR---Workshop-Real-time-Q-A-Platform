@@ -120,7 +120,7 @@ body {
 }
 
 .bar-row {
-  padding: 16px 24px;
+  padding: 16px 24px 16px 20px;
   border: 1px solid var(--line);
   border-radius: var(--r-card);
   background: var(--surface);
@@ -152,25 +152,37 @@ body {
 .bar-fill {
   height: 100%;
   border-radius: 7px;
-  background: var(--bar);
+  background: var(--c, var(--bar));
   transition: width 400ms var(--ease);
 }
 
-/* The most chosen answer carries the accent. */
-.bar-row:has(.top-tag) .bar-fill {
-  background: var(--accent);
+/* Each bar keeps its choice's colour (same as on the phones); the most chosen gets a coloured edge. */
+.bar-row {
+  border-left: 8px solid var(--c, var(--line));
+}
+
+.bar-row:has(.top-tag) {
+  border-color: var(--c, var(--accent));
+  border-width: 2px 2px 2px 8px;
+  background: var(--c-soft, var(--surface));
 }
 
 .bar-row:has(.top-tag) .bar-label strong {
-  color: var(--accent-ink);
+  color: var(--ink);
+}
+
+.bar-label > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
 }
 
 .top-tag {
-  margin-left: 12px;
   padding: 2px 10px;
   border-radius: 8px;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  background: var(--ink);
+  color: #ffffff;
   font-size: 18px;
   font-weight: 500;
   vertical-align: 4px;

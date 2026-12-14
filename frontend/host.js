@@ -213,12 +213,16 @@
       return;
     }
 
-    for (const item of results.choice_counts) {
+    results.choice_counts.forEach((item, i) => {
       const div = document.createElement("div");
       div.className = "result-item";
-      div.textContent = `${item.label}: ${item.count}`;
+      div.dataset.c = String(i + 1);
+      const num = document.createElement("span");
+      num.className = "choice-num";
+      num.textContent = String(i + 1);
+      div.append(num, `${item.label}: ${item.count}`);
       container.appendChild(div);
-    }
+    });
   }
 
   function renderStats(stats) {

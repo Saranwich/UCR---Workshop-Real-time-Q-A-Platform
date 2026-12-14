@@ -145,9 +145,10 @@
         const inputType = q.type === "single_choice" ? "radio" : "checkbox";
         const selectedSet = new Set(myResponse ? myResponse.choice_ids : []);
 
-        for (const choice of q.choices) {
+        q.choices.forEach((choice, i) => {
           const row = document.createElement("label");
           row.className = "choice-row";
+          row.dataset.c = String(i + 1); // each choice keeps its own colour and number, same as on the big screen
 
           const input = document.createElement("input");
           input.type = inputType;
@@ -155,10 +156,17 @@
           input.value = choice.id;
           input.checked = selectedSet.has(choice.id);
 
+          const num = document.createElement("span");
+          num.className = "choice-num";
+          num.textContent = String(i + 1);
+          num.setAttribute("aria-hidden", "true");
+
           const span = document.createElement("span");
+          span.className = "choice-label";
           span.textContent = choice.label;
 
           row.appendChild(input);
+          row.appendChild(num);
           row.appendChild(span);
 
           if (choice.image_url) {
@@ -169,7 +177,7 @@
           }
 
           choicesContainer.appendChild(row);
-        }
+        });
       }
     }
 

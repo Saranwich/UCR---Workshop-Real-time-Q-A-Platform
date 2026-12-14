@@ -16,10 +16,12 @@ window.Results = (() => {
     }
     const totalBase = Math.max(answered, 1);
     const most = Math.max(0, ...results.choice_counts.map((c) => c.count));
-    for (const item of results.choice_counts) {
+    results.choice_counts.forEach((item, i) => {
       const row = el("div", "bar-row");
+      row.dataset.c = String(i + 1); // same colour and number as the choice on the phones
       const labelRow = el("div", "bar-label");
-      const left = el("span", "", item.label);
+      const left = el("span", "");
+      left.append(el("span", "choice-num", String(i + 1)), item.label);
       if (most > 0 && item.count === most) left.appendChild(el("span", "top-tag", "มากที่สุด"));
       const pct = Math.round((item.count / totalBase) * 100);
       labelRow.append(left, el("strong", "", `${item.count} คน · ${pct}%`));
@@ -30,7 +32,7 @@ window.Results = (() => {
       row.append(labelRow, track);
       container.appendChild(row);
       rows.set(item.choice_id, row);
-    }
+    });
     return rows;
   }
 

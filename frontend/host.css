@@ -310,3 +310,9 @@ button.return:hover:not(:disabled) {
   cursor: default;
   color: var(--accent-ink);
 }
+
+.result-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
