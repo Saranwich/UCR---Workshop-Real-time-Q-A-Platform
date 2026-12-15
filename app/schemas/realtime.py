@@ -23,6 +23,7 @@ class FollowUpStats(BaseModel):
     text: str
     show_if: list[str]  # parent choice IDs that reveal this follow-up
     show_if_labels: list[str]
+    only_if_changed: bool = False  # asked only of people whose answer differs from the previous level
     eligible_count: int  # participants whose parent answer reveals this follow-up
     answered_count: int  # of those, how many answered it
     results: QuestionResults | None
@@ -39,6 +40,10 @@ class SessionStatsResponse(BaseModel):
     complete_count: int = 0  # participants who answered the question and every follow-up it revealed
     is_complete: bool = False  # everyone who joined is complete: safe to press Next
     revealed: bool = False  # current question is locked: the big screen may show its results
+    # Hazard levels: of the participants who answered both this question and the one it is compared with,
+    # how many changed their answer. None when the question has no comparison.
+    changed_count: int | None = None
+    compared_count: int | None = None
 
 
 class QuestionSummary(BaseModel):

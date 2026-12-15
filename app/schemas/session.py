@@ -30,6 +30,7 @@ class FollowUpQuestionResponse(BaseModel):
     image_url: str | None = None
     choices: list[ChoiceResponse]
     show_if: list[str]  # parent choice IDs that reveal this follow-up
+    only_if_changed: bool = False  # also requires the parent answer to differ from the compared question
 
 class QuestionResponse(BaseModel):
     id: str

@@ -44,7 +44,7 @@ def list_questions_for_set(conn: sqlite3.Connection, question_set_id: str) -> li
     """Return the steps of a set (main questions and scene steps) ordered by order_index; follow-ups are excluded."""
     rows = conn.execute(
         """
-        SELECT id, question_set_id, order_index, type, text, image_path, scene_url
+        SELECT id, question_set_id, order_index, type, text, image_path, scene_url, compare_with_question_id
         FROM questions
         WHERE question_set_id = ? AND parent_question_id IS NULL
         ORDER BY order_index ASC
@@ -58,7 +58,7 @@ def list_follow_ups(conn: sqlite3.Connection, parent_question_id: str) -> list[d
     """Return follow-up questions of a parent ordered by order_index, each with its trigger choice IDs."""
     rows = conn.execute(
         """
-        SELECT id, question_set_id, order_index, type, text, image_path
+        SELECT id, question_set_id, order_index, type, text, image_path, only_if_changed
         FROM questions
         WHERE parent_question_id = ?
         ORDER BY order_index ASC

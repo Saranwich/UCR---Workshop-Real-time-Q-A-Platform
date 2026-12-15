@@ -355,6 +355,12 @@
     if (!stats.results) {
       return;
     }
+    if (stats.changed_count !== null && stats.changed_count !== undefined) {
+      const note = document.createElement("p");
+      note.className = "changed-note";
+      note.textContent = `เปลี่ยนที่จากระดับก่อน ${stats.changed_count} จาก ${stats.compared_count} คน (นับคนที่ตอบทั้งสองระดับ)`;
+      resultsBox.appendChild(note);
+    }
     renderResults(resultsBox, stats.results);
 
     for (const f of stats.follow_ups || []) {
@@ -364,7 +370,8 @@
       heading.textContent = `คำถามต่อ: ${f.text}`;
       const meta = document.createElement("p");
       meta.className = "meta";
-      meta.textContent = `ถามคนที่เลือก ${f.show_if_labels.map((l) => `"${l}"`).join(" หรือ ")} · ตอบแล้ว ${f.answered_count} / ${f.eligible_count} คน`;
+      const who = f.only_if_changed ? "ถามคนที่ย้ายมา" : "ถามคนที่เลือก";
+      meta.textContent = `${who} ${f.show_if_labels.map((l) => `"${l}"`).join(" หรือ ")} · ตอบแล้ว ${f.answered_count} / ${f.eligible_count} คน`;
       box.append(heading, meta);
       renderResults(box, f.results);
       resultsBox.appendChild(box);

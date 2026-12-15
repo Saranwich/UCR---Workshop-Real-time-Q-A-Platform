@@ -56,10 +56,17 @@ def migrate(conn: sqlite3.Connection) -> None:
     if "parent_question_id" not in _columns(conn, "questions"):
         with conn:
             conn.execute("ALTER TABLE questions ADD COLUMN parent_question_id TEXT REFERENCES questions(id);")
-    if "BETWEEN 1 AND 4" in _table_sql(conn, "choices"):  # up to 6 choices per question
+    choices_sql = _table_sql(conn, "choices")
+    if "BETWEEN 1 AND 4" in choices_sql or "BETWEEN 1 AND 6" in choices_sql:  # up to 9 choices per question
         _rebuild(conn, "choices")
     if "scene_url" not in _columns(conn, "questions"):  # scene steps: new type in the CHECK plus scene_url
         _rebuild(conn, "questions")
+    if "compare_with_question_id" not in _columns(conn, "questions"):  # "why did you move?" follow-ups
+        with conn:
+            conn.execute("ALTER TABLE questions ADD COLUMN compare_with_question_id TEXT REFERENCES questions(id);")
+            conn.execute(
+                "ALTER TABLE questions ADD COLUMN only_if_changed INTEGER NOT NULL DEFAULT 0 CHECK (only_if_changed IN (0, 1));"
+            )
     if "group_code" not in _columns(conn, "sessions"):
         with conn:
             conn.execute("ALTER TABLE sessions ADD COLUMN group_code TEXT CHECK (group_code IN ('lf', 'krt', 'agency'));")

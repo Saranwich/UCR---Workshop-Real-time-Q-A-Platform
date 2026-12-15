@@ -40,6 +40,7 @@
   let renderedQuestionId = null;
   // Follow-ups: the current question plus the follow-ups this participant's answer reveals form one step.
   let followUpAnswers = new Map();  // follow-up question id -> my response
+  let myPreviousChoiceIds = null;  // my answer to the previous level, for "why did you move?" follow-ups
   let stepQuestionId = null;  // main question the step position below belongs to
   let stepIndex = 0;  // position in steps(); -1 = finished, waiting for the host
   let ws = null;
@@ -54,12 +55,29 @@
     endedSection.hidden = section !== endedSection;
   }
 
-  // The current question, then each follow-up whose show_if matches my saved answer.
+  // Same rule as the server: my answer is different from my answer to the previous level.
+  function changedSincePrevious(picked) {
+    if (!myPreviousChoiceIds) return false;
+    return myPreviousChoiceIds.length !== picked.size || myPreviousChoiceIds.some((cid) => !picked.has(cid));
+  }
+
+  // The current question, then each follow-up whose show_if matches my saved answer
+  // (and, for "why did you move?" follow-ups, only if I moved since the previous level).
   function steps() {
     const q = currentSession.current_question;
     const picked = new Set(currentMyResponse ? currentMyResponse.choice_ids : []);
-    const revealed = (q.follow_ups || []).filter((f) => f.show_if.some((cid) => picked.has(cid)));
+    const revealed = (q.follow_ups || []).filter(
+      (f) => f.show_if.some((cid) => picked.has(cid)) && (!f.only_if_changed || changedSincePrevious(picked)),
+    );
     return [q, ...revealed];
+  }
+
+  // "{previous}" in a follow-up becomes where I was at the previous level, e.g. "เมื่อกี้อยู่บ้าน ตอนนี้…".
+  function questionText(q) {
+    if (!q.text.includes("{previous}")) return q.text;
+    const labels = new Map((currentSession.current_question.choices || []).map((c) => [c.id, c.label.replace(/\s*\(.*\)$/, "")]));
+    const previous = (myPreviousChoiceIds || []).map((cid) => labels.get(cid) || "").filter(Boolean).join(", ");
+    return q.text.replace("{previous}", previous);
   }
 
   function responseFor(question) {
@@ -120,7 +138,7 @@
     qProgress.textContent = q.id === state.current_question.id
       ? `ขั้นที่ ${state.current_question_index} / ${state.total_questions}`
       : `คำถามต่อจากข้อ ${state.current_question_index}`;
-    qText.textContent = q.text;
+    qText.textContent = questionText(q);
 
     if (q.image_url) {
       qImg.src = q.image_url;
@@ -232,6 +250,7 @@
     renderedQuestionId = null;
     stepQuestionId = null;
     followUpAnswers = new Map((data.my_follow_up_responses || []).map((r) => [r.question_id, r]));
+    myPreviousChoiceIds = data.my_previous_choice_ids || null;
     renderSession(data.session, data.my_response);
     return true;
   }

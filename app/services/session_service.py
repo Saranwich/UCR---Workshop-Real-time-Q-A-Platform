@@ -74,6 +74,7 @@ def _follow_up_responses(conn: sqlite3.Connection, question_id: str, static_dir:
             image_url=resolve_image_url(follow_up["image_path"], static_dir, follow_up["id"]),
             choices=_choice_responses(conn, follow_up["id"], static_dir),
             show_if=follow_up["show_if"],
+            only_if_changed=bool(follow_up["only_if_changed"]),
         )
         for follow_up in session_repo.list_follow_ups(conn, question_id)
     ]

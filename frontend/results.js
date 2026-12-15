@@ -8,7 +8,8 @@ window.Results = (() => {
   }
 
   // One bar per choice; the most chosen (ties included) get a "มากที่สุด" tag. Returns rows by choice id.
-  function renderBars(container, results, answered) {
+  // skipEmpty leaves out choices nobody picked (long reason lists under each place).
+  function renderBars(container, results, answered, skipEmpty = false) {
     const rows = new Map();
     if (results.question_type === "free_text") {
       for (const answer of results.free_text_answers) container.appendChild(el("div", "text-answer", answer));
@@ -17,6 +18,7 @@ window.Results = (() => {
     const totalBase = Math.max(answered, 1);
     const most = Math.max(0, ...results.choice_counts.map((c) => c.count));
     results.choice_counts.forEach((item, i) => {
+      if (skipEmpty && item.count === 0) return;
       const row = el("div", "bar-row");
       row.dataset.c = String(i + 1); // same colour and number as the choice on the phones
       const labelRow = el("div", "bar-label");
@@ -41,12 +43,13 @@ window.Results = (() => {
   function followUpBox(f) {
     const box = el("div", "follow-up-results");
     box.appendChild(el("h3", "", `↳ ${f.text}`));
+    const who = f.only_if_changed ? `คนที่ย้ายมา ${quoted(f.show_if_labels)}` : `คนที่เลือก ${quoted(f.show_if_labels)}`;
     if (f.small_group) {
-      box.appendChild(el("p", "", `ถามคนที่เลือก ${quoted(f.show_if_labels)} · ตอบ ${f.answered_count} คน น้อยกว่า 3 คน จึงไม่แสดงตัวเลข เพื่อไม่ให้รู้ว่าใครตอบ`));
+      box.appendChild(el("p", "", `ถาม${who} · ตอบ ${f.answered_count} คน น้อยกว่า 3 คน จึงไม่แสดงตัวเลข เพื่อไม่ให้รู้ว่าใครตอบ`));
       return box;
     }
-    box.appendChild(el("p", "", `จาก ${f.eligible_count} คนที่เลือก ${quoted(f.show_if_labels)} · ตอบ ${f.answered_count} คน`));
-    renderBars(box, f.results, f.answered_count);
+    box.appendChild(el("p", "", `จาก ${f.eligible_count} ${who} · ตอบ ${f.answered_count} คน`));
+    renderBars(box, f.results, f.answered_count, true);
     return box;
   }
 
@@ -55,6 +58,7 @@ window.Results = (() => {
     const rows = renderBars(container, results, answered);
     const lastPlaced = new Map();
     for (const f of followUps || []) {
+      if (f.eligible_count === 0) continue; // nobody was asked it
       const anchors = f.show_if.map((id) => rows.get(id)).filter(Boolean);
       const anchor = anchors[anchors.length - 1];
       const box = followUpBox(f);

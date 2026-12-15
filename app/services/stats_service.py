@@ -4,7 +4,7 @@ import sqlite3
 
 from app.database import participant_repo, session_repo, stats_repo
 from app.schemas.realtime import ChoiceCount, FollowUpStats, QuestionResults, QuestionSummary, SessionStatsResponse, SessionSummaryResponse
-from app.services.participant_service import QUESTION_TYPE_FREE_TEXT
+from app.services.participant_service import QUESTION_TYPE_FREE_TEXT, follow_up_applies
 from app.services.session_service import SessionNotFoundError
 
 
@@ -20,19 +20,21 @@ def _question_stats(conn: sqlite3.Connection, session_id: str, question: dict) -
 
     # Follow-ups: who was asked (parent answer includes a trigger) and who answered.
     chosen = stats_repo.list_chosen_choice_ids(conn, session_id, question_id)
+    compare_with = question.get("compare_with_question_id")
+    previous = stats_repo.list_chosen_choice_ids(conn, session_id, compare_with) if compare_with else {}
     labels = {choice["id"]: choice["label"] for choice in session_repo.list_choices_for_question(conn, question_id)}
     complete = stats_repo.list_responder_ids(conn, session_id, question_id)
     follow_ups: list[FollowUpStats] = []
     for follow_up in session_repo.list_follow_ups(conn, question_id):
-        triggers = set(follow_up["show_if"])
-        eligible = {pid for pid, picked in chosen.items() if picked & triggers}
+        eligible = {pid for pid, picked in chosen.items() if follow_up_applies(follow_up, picked, previous.get(pid))}
         answered = stats_repo.list_responder_ids(conn, session_id, follow_up["id"]) & eligible
         complete -= eligible - answered
         follow_ups.append(FollowUpStats(
             question_id=follow_up["id"],
-            text=follow_up["text"],
+            text=follow_up["text"].replace("{previous}", "…"),  # filled per person on the phone only
             show_if=follow_up["show_if"],
             show_if_labels=[labels[cid] for cid in follow_up["show_if"] if cid in labels],
+            only_if_changed=bool(follow_up["only_if_changed"]),
             eligible_count=len(eligible),
             answered_count=len(answered),
             results=_question_results(conn, session_id, follow_up),
@@ -69,6 +71,7 @@ def build_session_stats(conn: sqlite3.Connection, session_id: str) -> SessionSta
             results=None,
         )
     answered_count, results, follow_ups, complete = _question_stats(conn, session_id, question)
+    changed_count, compared_count = _changed_counts(conn, session_id, question)
 
     return SessionStatsResponse(
         session_id=session_id,
@@ -80,7 +83,20 @@ def build_session_stats(conn: sqlite3.Connection, session_id: str) -> SessionSta
         complete_count=len(complete),
         is_complete=total_participants > 0 and len(complete) >= total_participants,
         revealed=participant_repo.is_question_locked(conn, session_id, current_q_id),
+        changed_count=changed_count,
+        compared_count=compared_count,
     )
+
+
+def _changed_counts(conn: sqlite3.Connection, session_id: str, question: dict) -> tuple[int | None, int | None]:
+    """(changed, compared): of the people who answered this question and the one it is compared with, how many differ."""
+    compare_with = question.get("compare_with_question_id")
+    if not compare_with:
+        return None, None
+    now = stats_repo.list_chosen_choice_ids(conn, session_id, question["id"])
+    before = stats_repo.list_chosen_choice_ids(conn, session_id, compare_with)
+    both = now.keys() & before.keys()
+    return sum(1 for pid in both if now[pid] != before[pid]), len(both)
 
 
 def _screen_follow_ups(follow_ups: list[FollowUpStats]) -> list[FollowUpStats]:
@@ -99,7 +115,7 @@ async def broadcast(ws_manager, conn: sqlite3.Connection, session_id: str) -> No
 def for_screen(stats: SessionStatsResponse) -> SessionStatsResponse:
     """Big-screen copy of the host stats: counts only until the question is locked, small follow-ups hidden."""
     if not stats.revealed:
-        return stats.model_copy(update={"results": None, "follow_ups": []})
+        return stats.model_copy(update={"results": None, "follow_ups": [], "changed_count": None, "compared_count": None})
     return stats.model_copy(update={"follow_ups": _screen_follow_ups(stats.follow_ups)})
 
 

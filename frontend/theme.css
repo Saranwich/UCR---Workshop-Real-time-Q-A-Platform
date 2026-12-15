@@ -192,6 +192,9 @@ textarea:focus {
 [data-c="4"] { --c: #cc79a7; --c-ink: #221c17; --c-soft: #f8e9f1; }
 [data-c="5"] { --c: #d55e00; --c-ink: #ffffff; --c-soft: #fbe7d9; }
 [data-c="6"] { --c: #56b4e9; --c-ink: #221c17; --c-soft: #e5f3fc; }
+[data-c="7"] { --c: #7b52ab; --c-ink: #ffffff; --c-soft: #efe8f6; }
+[data-c="8"] { --c: #f0e442; --c-ink: #221c17; --c-soft: #fcf9d9; }
+[data-c="9"] { --c: #5f6b75; --c-ink: #ffffff; --c-soft: #eceef0; }
 
 .choice-num {
   display: inline-grid;

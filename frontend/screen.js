@@ -101,6 +101,11 @@
       resultsContainer.appendChild(waitingView(stats));
       return;
     }
+    if (stats.changed_count !== null && stats.changed_count !== undefined) {
+      const note = el("p", "changed-note");
+      note.append("เปลี่ยนที่จากระดับก่อน ", el("strong", "", String(stats.changed_count)), ` จาก ${stats.compared_count} คน`);
+      resultsContainer.appendChild(note);
+    }
     if (stats.results) {
       renderQuestionResults(resultsContainer, stats.results, stats.answered_count, stats.follow_ups);
     }

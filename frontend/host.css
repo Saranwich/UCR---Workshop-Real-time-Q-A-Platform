@@ -416,3 +416,9 @@ button.return:hover:not(:disabled) {
   color: var(--ink-2);
   cursor: default;
 }
+
+.changed-note {
+  margin: 0 0 10px;
+  font-weight: 600;
+  color: var(--heat-ink);
+}

@@ -31,6 +31,9 @@ class ParticipantStateResponse(BaseModel):
     session: SessionStateResponse
     my_response: MyResponseDetail | None = None
     my_follow_up_responses: list[MyResponseDetail] = []
+    # The participant's choices on the earlier question the current one is compared with (hazard levels);
+    # None when the question has no comparison or they did not answer it.
+    my_previous_choice_ids: list[str] | None = None
 
 
 class SubmitResponseRequest(BaseModel):

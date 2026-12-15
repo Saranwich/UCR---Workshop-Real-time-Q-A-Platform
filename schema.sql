@@ -22,6 +22,11 @@ CREATE TABLE IF NOT EXISTS questions (
     -- Older databases get this column from schema_migrate.py.
     parent_question_id TEXT REFERENCES questions(id),
     scene_url TEXT,
+    -- Hazard levels: a main question can point at the earlier question it is compared with (the previous level).
+    -- A follow-up with only_if_changed = 1 is shown only to participants whose answer differs from their
+    -- answer to that earlier question ("why did you move?"). Older databases get both from schema_migrate.py.
+    compare_with_question_id TEXT REFERENCES questions(id),
+    only_if_changed INTEGER NOT NULL DEFAULT 0 CHECK (only_if_changed IN (0, 1)),
     UNIQUE (question_set_id, order_index),
     FOREIGN KEY (question_set_id) REFERENCES question_sets(id)
 );
@@ -29,7 +34,7 @@ CREATE TABLE IF NOT EXISTS questions (
 CREATE TABLE IF NOT EXISTS choices (
     question_id TEXT NOT NULL,
     id TEXT NOT NULL,
-    order_index INTEGER NOT NULL CHECK (order_index BETWEEN 1 AND 6),
+    order_index INTEGER NOT NULL CHECK (order_index BETWEEN 1 AND 9),
     label TEXT NOT NULL,
     image_path TEXT,
     PRIMARY KEY (question_id, id),

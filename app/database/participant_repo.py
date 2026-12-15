@@ -35,7 +35,7 @@ def get_question(conn: sqlite3.Connection, question_id: str) -> dict | None:
     """Fetch a question row by ID, or None if not found."""
     row = conn.execute(
         """
-        SELECT id, question_set_id, order_index, type, text, image_path, parent_question_id
+        SELECT id, question_set_id, order_index, type, text, image_path, parent_question_id, compare_with_question_id
         FROM questions
         WHERE id = ?
         """,

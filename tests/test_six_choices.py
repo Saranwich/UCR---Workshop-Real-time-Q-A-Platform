@@ -1,4 +1,4 @@
-"""Up to 6 choices per question (#15), including databases created with the old 4-choice check."""
+"""Up to 9 choices per question (#15, raised from 6 for the reason lists), including databases created with the old 4- and 6-choice checks."""
 
 import json
 from pathlib import Path
@@ -14,7 +14,7 @@ import manage_db
 
 HOST_HEADERS = {"X-Host-Pin": "pin"}
 OLD_SCHEMA = (Path(__file__).resolve().parents[1] / "schema.sql").read_text(encoding="utf-8").replace(
-    "BETWEEN 1 AND 6", "BETWEEN 1 AND 4"
+    "BETWEEN 1 AND 9", "BETWEEN 1 AND 4"
 )
 
 
@@ -25,12 +25,12 @@ def _set(path: Path, n: int) -> Path:
     return path
 
 
-def test_import_accepts_six_and_rejects_seven(tmp_path: Path) -> None:
+def test_import_accepts_nine_and_rejects_ten(tmp_path: Path) -> None:
     conn = manage_db.init_db(tmp_path / "w.db")
-    with pytest.raises(ValueError, match="At most 6"):
-        manage_db.import_question_set_from_json(conn, _set(tmp_path / "seven.json", 7))
-    manage_db.import_question_set_from_json(conn, _set(tmp_path / "six.json", 6))
-    assert conn.execute("SELECT COUNT(*) FROM choices").fetchone()[0] == 6
+    with pytest.raises(ValueError, match="At most 9"):
+        manage_db.import_question_set_from_json(conn, _set(tmp_path / "ten.json", 10))
+    manage_db.import_question_set_from_json(conn, _set(tmp_path / "nine.json", 9))
+    assert conn.execute("SELECT COUNT(*) FROM choices").fetchone()[0] == 9
     conn.close()
 
 
@@ -49,9 +49,9 @@ def test_old_four_choice_database_is_rebuilt_with_its_data(tmp_path: Path) -> No
             old.execute("INSERT INTO choices (question_id, id, order_index, label) VALUES ('q', 'e', 5, 'E')")
 
     conn = init_db(db_path)
-    conn.execute("INSERT INTO choices (question_id, id, order_index, label) VALUES ('q', 'f', 6, 'F')")
+    conn.execute("INSERT INTO choices (question_id, id, order_index, label) VALUES ('q', 'i', 9, 'I')")
     conn.commit()
-    assert conn.execute("SELECT id FROM choices ORDER BY order_index").fetchall() == [("a",), ("b",), ("f",)]
+    assert conn.execute("SELECT id FROM choices ORDER BY order_index").fetchall() == [("a",), ("b",), ("i",)]
     assert conn.execute("SELECT choice_id FROM response_choices").fetchall() == [("b",)]
     assert conn.execute("PRAGMA foreign_key_check").fetchall() == []
     assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1

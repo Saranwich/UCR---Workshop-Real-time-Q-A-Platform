@@ -13,7 +13,7 @@ SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 DEFAULT_DB_PATH = Path(__file__).resolve().parent / "data" / "workshop.db"
 BUSY_TIMEOUT_MS = 5000
 VALID_QUESTION_TYPES = ("single_choice", "multi_select", "free_text", "scene")
-MAX_CHOICES = 6
+MAX_CHOICES = 9
 
 
 def _utc_now() -> str:
@@ -76,7 +76,7 @@ def _validate_scene_url(q_type: str, scene_url: str | None) -> None:
 
 
 def add_question(conn: sqlite3.Connection, question_set_id: str, question_id: str, order_index: int, q_type: str, text: str, image_path: str | None = None, choices: list[dict] | None = None, scene_url: str | None = None) -> None:
-    """Insert a question and optional choices (1-6 for choice types, 0 for free_text), or a scene step with its url."""
+    """Insert a question and optional choices (1-9 for choice types, 0 for free_text), or a scene step with its url."""
     if q_type not in VALID_QUESTION_TYPES:
         raise ValueError(f"Invalid question type: {q_type}")
     _validate_scene_url(q_type, scene_url)
@@ -103,7 +103,7 @@ def add_question(conn: sqlite3.Connection, question_set_id: str, question_id: st
 
 
 def add_choice(conn: sqlite3.Connection, question_id: str, choice_id: str, order_index: int, label: str, image_path: str | None = None) -> None:
-    """Add a single choice to a non-free_text question (max 6 choices)."""
+    """Add a single choice to a non-free_text question (max 9 choices)."""
     row = conn.execute("SELECT type FROM questions WHERE id = ?;", (question_id,)).fetchone()
     if row is None:
         raise ValueError(f"Question '{question_id}' not found")
@@ -194,7 +194,7 @@ def update_question_image(conn: sqlite3.Connection, question_id: str, image_path
 
 
 def update_question_choices(conn: sqlite3.Connection, question_id: str, choices: list[dict]) -> None:
-    """Replace choices of a non-free_text question (1-6 choices)."""
+    """Replace choices of a non-free_text question (1-9 choices)."""
     row = conn.execute("SELECT type FROM questions WHERE id = ?;", (question_id,)).fetchone()
     if row is None:
         raise ValueError(f"Question '{question_id}' not found")
@@ -493,11 +493,20 @@ def import_question_set_from_json(conn: sqlite3.Connection, json_path: Path | st
 
     # Follow-ups nest under their main question: "follow_ups": [{..., "show_if": ["<parent choice id>"]}].
     # They get order_index values after every main question unless the file sets them.
+    # A level question can name the earlier main question it is compared with ("compare_with"); its follow-ups
+    # can then set "only_if_changed": true to be asked only of people whose answer differs from that one.
     main_orders = [int(q.get("order_index", i)) for i, q in enumerate(questions, start=1)]
+    seen_main_ids: set[str] = set()
     next_follow_up_order = max(main_orders, default=0) + 1
     rows = []
     for default_order, q in enumerate(questions, start=1):
         rows.append((q, default_order, None, []))
+        compare_with = str(q.get("compare_with") or "").strip()
+        if compare_with and compare_with not in seen_main_ids:
+            raise ValueError(f"Question '{q.get('id')}' compare_with must name an earlier main question, got '{compare_with}'")
+        if q.get("only_if_changed"):
+            raise ValueError(f"Question '{q.get('id')}': only_if_changed applies to follow-ups only")
+        seen_main_ids.add(str(q.get("id", "")).strip())
         follow_ups = q.get("follow_ups") or []
         if follow_ups and str(q.get("type", "")).strip() in ("free_text", "scene"):
             raise ValueError(f"Question '{q.get('id')}' is {q.get('type')} and cannot have follow_ups")
@@ -511,6 +520,10 @@ def import_question_set_from_json(conn: sqlite3.Connection, json_path: Path | st
                 raise ValueError(f"Follow-up '{f.get('id')}' show_if has unknown choice id(s): {', '.join(unknown)}")
             if f.get("follow_ups"):
                 raise ValueError(f"Follow-up '{f.get('id')}' cannot have its own follow_ups (one level only)")
+            if f.get("only_if_changed") and not compare_with:
+                raise ValueError(f"Follow-up '{f.get('id')}' has only_if_changed but its question has no compare_with")
+            if f.get("compare_with"):
+                raise ValueError(f"Follow-up '{f.get('id')}': compare_with applies to main questions only")
             rows.append((f, next_follow_up_order, str(q.get("id", "")).strip(), show_if))
             next_follow_up_order += 1
 
@@ -526,6 +539,8 @@ def import_question_set_from_json(conn: sqlite3.Connection, json_path: Path | st
             order_index = int(q.get("order_index", default_order))
             image_path = q.get("image_path") or None
             scene_url = str(q.get("url") or "").strip() or None
+            compare_with_id = str(q.get("compare_with") or "").strip() or None
+            only_if_changed = 1 if q.get("only_if_changed") else 0
             raw_choices = q.get("choices") or []
             choices = [
                 {
@@ -551,10 +566,11 @@ def import_question_set_from_json(conn: sqlite3.Connection, json_path: Path | st
 
             conn.execute(
                 """
-                INSERT INTO questions (id, question_set_id, order_index, type, text, image_path, parent_question_id, scene_url)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+                INSERT INTO questions (id, question_set_id, order_index, type, text, image_path, parent_question_id,
+                                       scene_url, compare_with_question_id, only_if_changed)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                 """,
-                (q_id, set_id, order_index, q_type, text, image_path, parent_id, scene_url),
+                (q_id, set_id, order_index, q_type, text, image_path, parent_id, scene_url, compare_with_id, only_if_changed),
             )
             for choice in choices:
                 conn.execute(
