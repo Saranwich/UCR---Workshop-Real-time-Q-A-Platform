@@ -58,7 +58,7 @@ body {
   border-radius: 24px;
   border: 1px solid var(--line);
   background: var(--surface);
-  box-shadow: 0 8px 24px rgba(34, 28, 23, 0.06);
+  box-shadow: 0 8px 24px rgba(15, 53, 80, 0.06);
 }
 
 .join-url {
@@ -346,4 +346,46 @@ body.scene-mode .top {
   height: 100vh;
   border: 0;
   background: var(--paper);
+}
+
+/* Project brand on the projector: a little smaller, and out of the way of full-screen scenes. */
+.screen .brandbar img {
+  height: clamp(36px, 4.5vh, 48px);
+}
+
+.partners img {
+  width: min(640px, 70%);
+}
+
+body.scene-mode .brandbar,
+body.scene-mode .partners {
+  display: none;
+}
+
+/* Revealed results need the whole height: drop the partner strip there (the logo stays at the top). */
+body:has(.bar-row) .partners {
+  display: none;
+}
+
+/* Short projectors (e.g. 1366×768): keep the brand to one line and tighten the result rows. */
+@media (max-height: 820px) {
+  .screen .brandbar {
+    padding-bottom: 8px;
+  }
+
+  .screen .brandbar .proj small {
+    display: none;
+  }
+
+  .top {
+    margin-bottom: 12px;
+  }
+
+  .bar-row {
+    padding-block: 8px;
+  }
+
+  .bar-label {
+    margin-bottom: 4px;
+  }
 }

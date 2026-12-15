@@ -233,3 +233,13 @@ textarea {
   margin: 0;
   text-wrap: balance;
 }
+
+/* Phone: the project logo only, centred and smaller. */
+.brandbar-compact {
+  justify-content: center;
+  padding: 0 0 12px;
+}
+
+.brandbar-compact img {
+  height: 38px;
+}

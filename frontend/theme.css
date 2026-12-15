@@ -1,25 +1,25 @@
-/* Shared look for every page. Warm paper and ink; one accent (cool teal, the shared cool room);
-   heat orange only for "closed" / attention states. */
+/* Shared look for every page, matching the บ้านอยู่เย็น StoryLab page the project uses:
+   sky blue brand, deep blue ink, warm orange for "closed" / attention states, Kanit headings, Sarabun text. */
 :root {
-  --paper: #faf6f0;
-  --app: #f5f0e9;
+  --paper: #eef7fc;
+  --app: #f3f9fd;
   --surface: #ffffff;
-  --surface-2: #faf7f3;
-  --ink: #221c17;
-  --ink-2: #5b5048;
-  --ink-3: #8a7f76;
-  --line: rgba(34, 28, 23, 0.1);
-  --line-strong: rgba(34, 28, 23, 0.18);
-  --track: #efe8df;
-  --bar: #c9bcad;
+  --surface-2: #f5fafd;
+  --ink: #0f3550;
+  --ink-2: #4f6b80;
+  --ink-3: #5f7a8e;
+  --line: #d4e5f0;
+  --line-strong: #c3d9e8;
+  --track: #e3eef6;
+  --bar: #a9c6db;
 
-  --accent: #0e7490;
-  --accent-hover: #0b6680;
-  --accent-ink: #0b5e74;
-  --accent-soft: #e2f0f2;
-  --heat: #e8590c;
-  --heat-ink: #b8400d;
-  --heat-soft: #fcebdf;
+  --accent: #1474b8;
+  --accent-hover: #0e5f99;
+  --accent-ink: #0e5f99;
+  --accent-soft: #e1f0fa;
+  --heat: #c8692f;
+  --heat-ink: #9e4f20;
+  --heat-soft: #fbeadc;
   --ok: #2f7d4f;
   --ok-soft: #e5f2e9;
   --danger: #b42318;
@@ -28,7 +28,8 @@
   --r-control: 10px;
   --r-card: 16px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --font: "IBM Plex Sans Thai", "Noto Sans Thai", "Sarabun", "Leelawadee UI", Tahoma, system-ui, sans-serif;
+  --font: "Sarabun", "Noto Sans Thai", "Leelawadee UI", Tahoma, system-ui, sans-serif;
+  --font-head: "Kanit", "Sarabun", sans-serif;
 }
 
 * {
@@ -48,7 +49,9 @@ body {
 }
 
 h1, h2, h3, h4 {
+  font-family: var(--font-head);
   font-weight: 600;
+  color: var(--accent-ink);
   line-height: 1.35;
   text-wrap: balance;
 }
@@ -77,7 +80,7 @@ button {
 
 button:hover:not(:disabled) {
   background: var(--surface-2);
-  border-color: rgba(34, 28, 23, 0.28);
+  border-color: rgba(15, 53, 80, 0.28);
 }
 
 button:active:not(:disabled) {
@@ -203,4 +206,51 @@ textarea:focus {
   font-size: 0.95em;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+
+/* Project brand bar and partner strip, as on the บ้านอยู่เย็น pages. */
+.brandbar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 0 14px;
+}
+
+.brandbar img {
+  display: block;
+  height: 50px;
+  width: auto;
+}
+
+.brandbar .proj {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-left: 16px;
+  border-left: 2px solid var(--accent-soft);
+  line-height: 1.3;
+}
+
+.brandbar .proj b {
+  font-family: var(--font-head);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+
+.brandbar .proj small {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.partners {
+  display: flex;
+  justify-content: center;
+  padding: 18px 0 8px;
+}
+
+.partners img {
+  display: block;
+  width: min(860px, 100%);
+  height: auto;
 }

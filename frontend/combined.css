@@ -82,3 +82,7 @@
   font-size: 20px;
   color: var(--danger);
 }
+
+.combined .brandbar img {
+  height: 44px;
+}
