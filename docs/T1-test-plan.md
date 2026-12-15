@@ -37,7 +37,7 @@
 | # | ชื่อ Test | สิ่งที่ตรวจ | ผลที่คาดหวัง | อ้างอิง |
 | :--- | :--- | :--- | :--- | :--- |
 | 4 | `test_create_and_list_question_sets` | สร้าง `question_set` ใหม่ (`id` แบบ `TEXT`, `name`) แล้วดึงรายการทั้งหมด รวมถึงลองสร้าง `id` ซ้ำ | ดึงรายการได้ตรง และสร้าง `id` ซ้ำต้องโยน Error | Happy Path |
-| 5 | `test_insert_question_with_choices_and_view` | เพิ่มคำถาม `single_choice` / `multi_select` พร้อมตัวเลือก 1–4 ข้อ แล้วดึงข้อมูลมาแสดง | ได้ข้อมูลคำถามและตัวเลือกครบ เรียงตาม `order_index` | Happy Path |
+| 5 | `test_insert_question_with_choices_and_view` | เพิ่มคำถาม `single_choice` / `multi_select` พร้อมตัวเลือก 1–6 ข้อ แล้วดึงข้อมูลมาแสดง | ได้ข้อมูลคำถามและตัวเลือกครบ เรียงตาม `order_index` | Happy Path |
 | 6 | `test_invalid_question_type_rejected` | เพิ่มคำถามด้วย `type` ที่ไม่อยู่ใน 3 ค่าที่กำหนด (เช่น `"rating"`) | ถูกปฏิเสธ (`ValueError` หรือ `sqlite3.IntegrityError`) | Edge Case #2 |
 | 7 | `test_free_text_choices_rules` | เพิ่มคำถาม `free_text` แล้วดึงข้อมูลออก และลองเพิ่ม `choice` เข้าไปในข้อนี้ | ตอนดึงออกต้องได้ `choices == []` และห้ามเพิ่ม `choice` เข้าไป | Edge Case #3 |
 | 8 | `test_choices_limit_max_four` | พยายามเพิ่มตัวเลือกข้อที่ 5 เข้าไปในคำถามเดียว | ถูกปฏิเสธ ไม่ให้เกิน 4 ข้อ | Edge Case #4 |

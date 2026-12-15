@@ -1,0 +1,256 @@
+/* Shared look for every page, matching the บ้านอยู่เย็น StoryLab page the project uses:
+   sky blue brand, deep blue ink, warm orange for "closed" / attention states, Kanit headings, Sarabun text. */
+:root {
+  --paper: #eef7fc;
+  --app: #f3f9fd;
+  --surface: #ffffff;
+  --surface-2: #f5fafd;
+  --ink: #0f3550;
+  --ink-2: #4f6b80;
+  --ink-3: #5f7a8e;
+  --line: #d4e5f0;
+  --line-strong: #c3d9e8;
+  --track: #e3eef6;
+  --bar: #a9c6db;
+
+  --accent: #1474b8;
+  --accent-hover: #0e5f99;
+  --accent-ink: #0e5f99;
+  --accent-soft: #e1f0fa;
+  --heat: #c8692f;
+  --heat-ink: #9e4f20;
+  --heat-soft: #fbeadc;
+  --ok: #2f7d4f;
+  --ok-soft: #e5f2e9;
+  --danger: #b42318;
+  --danger-soft: #fdecea;
+
+  --r-control: 10px;
+  --r-card: 16px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --font: "Sarabun", "Noto Sans Thai", "Leelawadee UI", Tahoma, system-ui, sans-serif;
+  --font-head: "Kanit", "Sarabun", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  color: var(--ink);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-head);
+  font-weight: 600;
+  color: var(--accent-ink);
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+a {
+  color: var(--accent-ink);
+  text-underline-offset: 3px;
+}
+
+button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 15px/1.3 var(--font);
+  cursor: pointer;
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease);
+}
+
+button:hover:not(:disabled) {
+  background: var(--surface-2);
+  border-color: rgba(15, 53, 80, 0.28);
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: transparent;
+}
+
+label {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+input,
+select,
+textarea {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 16px/1.4 var(--font);
+  transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 8px;
+  background: var(--heat-soft);
+  color: var(--heat-ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.badge.done {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.error {
+  color: var(--danger);
+  font-weight: 500;
+}
+
+/* Live connection dot next to a status text. */
+.status-dot::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  vertical-align: 1px;
+}
+
+.status-dot.live::before {
+  background: var(--ok);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Choice colours: each answer keeps one colour and number on the phone and on the big screen,
+   so people can say "the orange one" or "number 2". Colour-blind-friendly hues (Okabe-Ito),
+   always paired with the number. */
+[data-c="1"] { --c: #0072b2; --c-ink: #ffffff; --c-soft: #e3eff7; }
+[data-c="2"] { --c: #e69f00; --c-ink: #221c17; --c-soft: #fdf2db; }
+[data-c="3"] { --c: #009e73; --c-ink: #ffffff; --c-soft: #e0f3ec; }
+[data-c="4"] { --c: #cc79a7; --c-ink: #221c17; --c-soft: #f8e9f1; }
+[data-c="5"] { --c: #d55e00; --c-ink: #ffffff; --c-soft: #fbe7d9; }
+[data-c="6"] { --c: #56b4e9; --c-ink: #221c17; --c-soft: #e5f3fc; }
+
+.choice-num {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.75em;
+  height: 1.75em;
+  border-radius: 50%;
+  background: var(--c, var(--ink-3));
+  color: var(--c-ink, #ffffff);
+  font-weight: 600;
+  font-size: 0.95em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Project brand bar and partner strip, as on the บ้านอยู่เย็น pages. */
+.brandbar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 0 14px;
+}
+
+.brandbar img {
+  display: block;
+  height: 50px;
+  width: auto;
+}
+
+.brandbar .proj {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-left: 16px;
+  border-left: 2px solid var(--accent-soft);
+  line-height: 1.3;
+}
+
+.brandbar .proj b {
+  font-family: var(--font-head);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+
+.brandbar .proj small {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.partners {
+  display: flex;
+  justify-content: center;
+  padding: 18px 0 8px;
+}
+
+.partners img {
+  display: block;
+  width: min(860px, 100%);
+  height: auto;
+}

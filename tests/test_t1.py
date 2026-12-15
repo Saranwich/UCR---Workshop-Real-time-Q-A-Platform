@@ -30,6 +30,7 @@ def test_init_db_creates_all_tables_and_pragmas(db_conn: sqlite3.Connection):
         "question_sets",
         "questions",
         "choices",
+        "follow_up_triggers",
         "sessions",
         "session_locked_questions",
         "participants",

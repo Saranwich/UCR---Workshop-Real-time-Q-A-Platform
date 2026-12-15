@@ -35,7 +35,7 @@ def get_question(conn: sqlite3.Connection, question_id: str) -> dict | None:
     """Fetch a question row by ID, or None if not found."""
     row = conn.execute(
         """
-        SELECT id, question_set_id, order_index, type, text, image_path
+        SELECT id, question_set_id, order_index, type, text, image_path, parent_question_id
         FROM questions
         WHERE id = ?
         """,
@@ -90,9 +90,22 @@ def get_response(conn: sqlite3.Connection, session_id: str, participant_id: str,
     }
 
 
-def upsert_response(conn: sqlite3.Connection, session_id: str, participant_id: str, question_id: str, answer_text: str | None, choice_ids: list[str], updated_at: str) -> dict:
-    """Atomically insert or overwrite a participant's response and selected choices."""
+def _delete_responses(conn: sqlite3.Connection, session_id: str, participant_id: str, question_ids: list[str]) -> None:
+    for question_id in question_ids:
+        conn.execute(
+            "DELETE FROM responses WHERE session_id = ? AND participant_id = ? AND question_id = ?",
+            (session_id, participant_id, question_id),
+        )
+
+
+def upsert_response(conn: sqlite3.Connection, session_id: str, participant_id: str, question_id: str, answer_text: str | None, choice_ids: list[str], updated_at: str, stale_question_ids: list[str] | None = None) -> dict:
+    """Atomically insert or overwrite a participant's response and selected choices.
+
+    stale_question_ids: the participant's follow-up answers that the new answer no longer reveals,
+    deleted in the same transaction so counts never include them.
+    """
     with conn:
+        _delete_responses(conn, session_id, participant_id, stale_question_ids or [])
         conn.execute(
             """
             INSERT INTO responses (session_id, participant_id, question_id, answer_text, updated_at)
@@ -130,9 +143,10 @@ def upsert_response(conn: sqlite3.Connection, session_id: str, participant_id: s
     return saved
 
 
-def delete_response(conn: sqlite3.Connection, session_id: str, participant_id: str, question_id: str) -> None:
-    """Delete a participant's response (cascading to response_choices)."""
+def delete_response(conn: sqlite3.Connection, session_id: str, participant_id: str, question_id: str, stale_question_ids: list[str] | None = None) -> None:
+    """Delete a participant's response (cascading to response_choices), plus any stale follow-up answers."""
     with conn:
+        _delete_responses(conn, session_id, participant_id, stale_question_ids or [])
         conn.execute(
             """
             DELETE FROM responses

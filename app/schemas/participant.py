@@ -30,6 +30,7 @@ class ParticipantStateResponse(BaseModel):
     participant: ParticipantResponse
     session: SessionStateResponse
     my_response: MyResponseDetail | None = None
+    my_follow_up_responses: list[MyResponseDetail] = []
 
 
 class SubmitResponseRequest(BaseModel):
