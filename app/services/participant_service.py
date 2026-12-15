@@ -42,6 +42,25 @@ class InvalidResponsePayloadError(ParticipantError):
     """Raised when a submitted answer does not match the question type or choices."""
 
 
+def follow_up_applies(follow_up: dict, picked: set[str], previous: set[str] | None) -> bool:
+    """Whether a participant is asked a follow-up: their answer includes a trigger choice and, for an
+    only-if-changed follow-up, it differs from their answer to the earlier question it is compared with."""
+    if not set(follow_up["show_if"]) & picked:
+        return False
+    if follow_up.get("only_if_changed"):
+        return previous is not None and previous != picked
+    return True
+
+
+def _previous_choice_ids(conn: sqlite3.Connection, session_id: str, participant_id: str, question: dict) -> set[str] | None:
+    """The participant's choices on the question this one is compared with, or None if there is none."""
+    compare_with = question.get("compare_with_question_id")
+    if not compare_with:
+        return None
+    row = participant_repo.get_response(conn, session_id, participant_id, compare_with)
+    return set(row["choice_ids"]) if row is not None else None
+
+
 def _utc_now() -> str:
     """Return current UTC timestamp in ISO-8601 format."""
     return datetime.now(timezone.utc).isoformat()
@@ -123,18 +142,29 @@ def get_participant_state(conn: sqlite3.Connection, session_id: str, participant
         raise ParticipantNotFoundError(f"Participant '{participant_id}' not found in session '{session_id}'")
 
     my_response_row: dict | None = None
+    follow_up_rows: list[dict] = []
+    previous: set[str] | None = None
     if session_state.current_question_id is not None:
+        current = participant_repo.get_question(conn, session_state.current_question_id)
+        if current is not None:
+            previous = _previous_choice_ids(conn, session_id, participant_id, current)
         my_response_row = participant_repo.get_response(
             conn,
             session_id,
             participant_id,
             session_state.current_question_id,
         )
+        for follow_up in session_state.current_question.follow_ups if session_state.current_question else []:
+            row = participant_repo.get_response(conn, session_id, participant_id, follow_up.id)
+            if row is not None:
+                follow_up_rows.append(row)
 
     return ParticipantStateResponse(
         participant=_to_participant_response(participant_row),
         session=session_state,
         my_response=_to_my_response_detail(my_response_row),
+        my_follow_up_responses=[_to_my_response_detail(row) for row in follow_up_rows],
+        my_previous_choice_ids=sorted(previous) if previous is not None else None,
     )
 
 
@@ -151,14 +181,27 @@ def submit_response(conn: sqlite3.Connection, session_id: str, participant_id: s
     if session["status"] != STATUS_IN_PROGRESS:
         raise ResponseNotAllowedError(f"Cannot submit responses while session is {session['status']}")
 
-    if session["current_question_id"] != question_id:
-        raise ResponseNotAllowedError("Responses are only accepted for the current active question")
-
-    if participant_repo.is_question_locked(conn, session_id, question_id):
-        raise ResponseNotAllowedError(f"Question '{question_id}' is permanently locked")
-
+    current_q_id = session["current_question_id"]
     question = participant_repo.get_question(conn, question_id)
+    is_follow_up = question is not None and current_q_id is not None and question["parent_question_id"] == current_q_id
+    if current_q_id != question_id and not is_follow_up:
+        raise ResponseNotAllowedError("Responses are only accepted for the current active question or its follow-ups")
+
+    # A follow-up shares its parent's lock: locking the current question closes the whole step.
+    if participant_repo.is_question_locked(conn, session_id, current_q_id):
+        raise ResponseNotAllowedError(f"Question '{current_q_id}' is permanently locked")
+
     assert question is not None
+    if question["type"] == "scene":
+        raise ResponseNotAllowedError("A scene step takes no answers")
+    if is_follow_up:
+        parent = participant_repo.get_question(conn, current_q_id)
+        assert parent is not None
+        parent_response = participant_repo.get_response(conn, session_id, participant_id, current_q_id)
+        follow_up = next(f for f in session_repo.list_follow_ups(conn, current_q_id) if f["id"] == question_id)
+        previous = _previous_choice_ids(conn, session_id, participant_id, parent)
+        if parent_response is None or not follow_up_applies(follow_up, set(parent_response["choice_ids"]), previous):
+            raise ResponseNotAllowedError("This follow-up only applies to participants whose answer to the current question reveals it")
     valid_choice_ids = {choice["id"] for choice in session_repo.list_choices_for_question(conn, question_id)}
 
     is_clear, normalized_choices, normalized_text = _validate_answer_for_question(
@@ -168,8 +211,18 @@ def submit_response(conn: sqlite3.Connection, session_id: str, participant_id: s
         answer_text,
     )
 
+    # Changing the main answer removes the follow-up answers it no longer reveals.
+    stale: list[str] = []
+    if not is_follow_up:
+        previous = _previous_choice_ids(conn, session_id, participant_id, question)
+        stale = [
+            follow_up["id"]
+            for follow_up in session_repo.list_follow_ups(conn, question_id)
+            if not follow_up_applies(follow_up, set(normalized_choices), previous)
+        ]
+
     if is_clear:
-        participant_repo.delete_response(conn, session_id, participant_id, question_id)
+        participant_repo.delete_response(conn, session_id, participant_id, question_id, stale)
         return SubmitResponseResult(question_id=question_id, my_response=None)
 
     saved_row = participant_repo.upsert_response(
@@ -180,6 +233,7 @@ def submit_response(conn: sqlite3.Connection, session_id: str, participant_id: s
         normalized_text,
         normalized_choices,
         _utc_now(),
+        stale,
     )
     return SubmitResponseResult(
         question_id=question_id,

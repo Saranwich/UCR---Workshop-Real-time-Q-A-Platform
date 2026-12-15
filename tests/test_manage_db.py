@@ -116,17 +116,17 @@ def test_free_text_choices_rules(cli_db_conn: sqlite3.Connection):
         add_choice(cli_db_conn, "q1", "c1", 1, "Not allowed")
 
 
-def test_choices_limit_max_four(cli_db_conn: sqlite3.Connection):
+def test_choices_limit_max_nine(cli_db_conn: sqlite3.Connection):
     create_question_set(cli_db_conn, "s1", "Set 1")
 
-    five_choices = [{"id": f"c{i}", "order_index": i, "label": f"Choice {i}"} for i in range(1, 6)]
+    ten_choices = [{"id": f"c{i}", "order_index": i, "label": f"Choice {i}"} for i in range(1, 11)]
     with pytest.raises(ValueError):
-        add_question(cli_db_conn, "s1", "q_five", 1, "single_choice", "Too many choices", choices=five_choices)
+        add_question(cli_db_conn, "s1", "q_ten", 1, "single_choice", "Too many choices", choices=ten_choices)
 
-    add_question(cli_db_conn, "s1", "q1", 1, "single_choice", "Four choices", choices=five_choices[:4])
+    add_question(cli_db_conn, "s1", "q1", 1, "single_choice", "Nine choices", choices=ten_choices[:9])
 
     with pytest.raises(ValueError):
-        add_choice(cli_db_conn, "q1", "c5", 5, "Fifth choice")
+        add_choice(cli_db_conn, "q1", "c10", 10, "Tenth choice")
 
 
 # =============================================================================
