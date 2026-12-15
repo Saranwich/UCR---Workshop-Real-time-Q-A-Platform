@@ -90,6 +90,12 @@ CREATE TABLE IF NOT EXISTS responses (
     question_id TEXT NOT NULL,
     answer_text TEXT,
     updated_at TEXT NOT NULL,
+    -- For the model export: when the answer was first given, the first choice picked, and how many times
+    -- the choices or text were changed afterwards. Older databases get these from schema_migrate.py
+    -- (blank for answers given before).
+    created_at TEXT,
+    first_choice_id TEXT,
+    edit_count INTEGER NOT NULL DEFAULT 0,
     UNIQUE (session_id, participant_id, question_id),
     UNIQUE (id, question_id),
     FOREIGN KEY (session_id) REFERENCES sessions(id),
@@ -104,4 +110,19 @@ CREATE TABLE IF NOT EXISTS response_choices (
     PRIMARY KEY (response_id, choice_id),
     FOREIGN KEY (response_id, question_id) REFERENCES responses(id, question_id) ON DELETE CASCADE,
     FOREIGN KEY (question_id, choice_id) REFERENCES choices(question_id, id)
+);
+
+-- What people said in the circle, typed by the note-taker on the host panel and tagged with a factor.
+-- question_id is the step on screen when the note was written (a question or a scene step); phase is
+-- 'revealed' when that question was locked, 'answering' while open, 'scene' on a scene step.
+CREATE TABLE IF NOT EXISTS discussion_notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    question_id TEXT,
+    phase TEXT NOT NULL,
+    tag TEXT NOT NULL,
+    text TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (session_id) REFERENCES sessions(id),
+    FOREIGN KEY (question_id) REFERENCES questions(id)
 );

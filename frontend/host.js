@@ -443,6 +443,7 @@
       renderSession(state);
       connectWebSocket(state.id);
       loadSteps(state.id);
+      loadNotes(state.id);
     }
   });
 
@@ -459,6 +460,7 @@
     renderSession(state);
     connectWebSocket(state.id);
     loadSteps(state.id);
+    loadNotes(state.id);
   });
 
   async function runAction(action) {
@@ -476,6 +478,78 @@
   btnLock.addEventListener("click", () => runAction("lock"));
   btnNext.addEventListener("click", () => runAction("next"));
   btnEnd.addEventListener("click", () => runAction("end"));
+
+  // Model export: the zip comes back through fetch so the PIN stays in a header, never in a URL.
+  document.getElementById("btn-export").addEventListener("click", async () => {
+    clearError();
+    const ids = COMBINED_GROUPS.map((code) => document.getElementById(`combined-${code}`).value.trim()).filter(Boolean);
+    if (ids.length === 0) {
+      showError("ใส่ Session ID อย่างน้อยหนึ่งกลุ่ม");
+      return;
+    }
+    const res = await fetch(`/api/export?sessions=${ids.map(encodeURIComponent).join(",")}`, { headers: { "X-Host-Pin": getPin() } });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      showError(data.detail || `Export failed (${res.status})`);
+      return;
+    }
+    const name = (res.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/);
+    const url = URL.createObjectURL(await res.blob());
+    const link = Object.assign(document.createElement("a"), { href: url, download: name ? name[1] : "ucr-export.zip" });
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  // Note-taker: each note is saved on the step on screen when it is written.
+  const noteForm = document.getElementById("note-form");
+  const noteTag = document.getElementById("note-tag");
+  const noteText = document.getElementById("note-text");
+  const noteList = document.getElementById("note-list");
+  const PHASE_NAMES = { revealed: "หลังเปิดผล", answering: "ระหว่างตอบ", scene: "ฉาก", lobby: "ก่อนเริ่ม", ended: "หลังจบ" };
+
+  function renderNotes(data) {
+    if (!data) return;
+    if (noteTag.options.length === 0) {
+      noteTag.replaceChildren(...data.tags.map((tag) => new Option(tag, tag)));
+    }
+    noteList.replaceChildren(...data.notes.map((note) => {
+      const item = document.createElement("li");
+      const body = document.createElement("div");
+      body.className = "note-body";
+      const where = document.createElement("span");
+      where.className = "note-where";
+      const time = new Date(note.created_at).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" });
+      where.textContent = `${time} · ${note.question_text || "-"} · ${PHASE_NAMES[note.phase] || note.phase}`;
+      const tag = document.createElement("span");
+      tag.className = "note-tag";
+      tag.textContent = `${note.tag}: `;
+      body.append(where, tag, document.createTextNode(note.text));
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "ลบ";
+      remove.addEventListener("click", async () => {
+        renderNotes(await hostFetch(`/api/sessions/${encodeURIComponent(activeSessionId)}/notes/${note.id}`, "DELETE"));
+      });
+      item.append(body, remove);
+      return item;
+    }));
+  }
+
+  async function loadNotes(sessionId) {
+    renderNotes(await hostFetch(`/api/sessions/${encodeURIComponent(sessionId)}/notes`, "GET"));
+  }
+
+  noteForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!activeSessionId) return;
+    const data = await hostFetch(`/api/sessions/${encodeURIComponent(activeSessionId)}/notes`, "POST", { tag: noteTag.value, text: noteText.value });
+    if (data) {
+      noteText.value = "";
+      renderNotes(data);
+    }
+  });
   document.getElementById("combined-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const ids = COMBINED_GROUPS.map((code) => document.getElementById(`combined-${code}`).value.trim()).filter(Boolean);

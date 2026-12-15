@@ -636,7 +636,26 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Manage UCR Workshop SQLite question sets and exports.")
     parser.add_argument("--db", default=os.getenv("DB_PATH", str(DEFAULT_DB_PATH)), help="Path to SQLite DB file")
     parser.add_argument("--import", dest="import_path", help="Import a question set from a JSON file and exit")
+    parser.add_argument("--export-model", dest="export_sessions", metavar="SID,SID",
+                        help="Write the model's CSV files for these sessions (combined) into --out and exit")
+    parser.add_argument("--out", default="export", help="Folder for --export-model (default: ./export)")
     args = parser.parse_args()
+
+    if args.export_sessions:
+        from app.services.export_service import build_export  # the app package is only needed for this command
+
+        conn = init_db(args.db)
+        conn.row_factory = sqlite3.Row  # the app's repositories read rows by column name
+        try:
+            files = build_export(conn, [s.strip() for s in args.export_sessions.split(",") if s.strip()])
+        finally:
+            conn.close()
+        out = Path(args.out)
+        out.mkdir(parents=True, exist_ok=True)
+        for name, content in files.items():
+            (out / name).write_bytes(content)
+        print(f"Wrote {', '.join(files)} to {out}/")
+        return
 
     if args.import_path:
         conn = init_db(args.db)

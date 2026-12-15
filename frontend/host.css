@@ -80,6 +80,26 @@ body {
   border-color: transparent;
 }
 
+.combined-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+#combined-form .combined-actions + .meta {
+  margin: 8px 0 0;
+}
+
+#combined-form button.secondary {
+  background: var(--surface);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+#combined-form button.secondary:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+
 .meta {
   margin: 4px 0 0;
   font-size: 14px;
@@ -421,4 +441,66 @@ button.return:hover:not(:disabled) {
   margin: 0 0 10px;
   font-weight: 600;
   color: var(--heat-ink);
+}
+
+/* Note-taker: tag + comment, saved on the step on screen. */
+.note-form {
+  margin-bottom: 16px;
+}
+
+.note-form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 2fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.note-form-row label {
+  margin-bottom: 0;
+}
+
+.note-form textarea {
+  resize: vertical;
+}
+
+.note-list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.note-list li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.note-list .note-body {
+  flex: 1;
+}
+
+.note-list .note-where {
+  display: block;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.note-list .note-tag {
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+
+.note-list button {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+@media (max-width: 720px) {
+  .note-form-row {
+    grid-template-columns: 1fr;
+  }
 }

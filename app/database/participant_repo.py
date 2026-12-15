@@ -106,16 +106,23 @@ def upsert_response(conn: sqlite3.Connection, session_id: str, participant_id: s
     """
     with conn:
         _delete_responses(conn, session_id, participant_id, stale_question_ids or [])
+        before = get_response(conn, session_id, participant_id, question_id)
+        changed = before is not None and (
+            set(before["choice_ids"]) != set(choice_ids) or (before["answer_text"] or None) != (answer_text or None)
+        )
+        # created_at and first_choice_id are set on the first answer only; edit_count counts real changes.
         conn.execute(
             """
-            INSERT INTO responses (session_id, participant_id, question_id, answer_text, updated_at)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO responses (session_id, participant_id, question_id, answer_text, updated_at, created_at, first_choice_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(session_id, participant_id, question_id)
             DO UPDATE SET
                 answer_text = excluded.answer_text,
-                updated_at = excluded.updated_at
+                updated_at = excluded.updated_at,
+                edit_count = edit_count + ?
             """,
-            (session_id, participant_id, question_id, answer_text, updated_at),
+            (session_id, participant_id, question_id, answer_text, updated_at, updated_at,
+             choice_ids[0] if choice_ids else None, 1 if changed else 0),
         )
         response_row = conn.execute(
             """

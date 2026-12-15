@@ -67,6 +67,11 @@ def migrate(conn: sqlite3.Connection) -> None:
             conn.execute(
                 "ALTER TABLE questions ADD COLUMN only_if_changed INTEGER NOT NULL DEFAULT 0 CHECK (only_if_changed IN (0, 1));"
             )
+    if "edit_count" not in _columns(conn, "responses"):  # first answer and edit count for the model export
+        with conn:
+            conn.execute("ALTER TABLE responses ADD COLUMN created_at TEXT;")
+            conn.execute("ALTER TABLE responses ADD COLUMN first_choice_id TEXT;")
+            conn.execute("ALTER TABLE responses ADD COLUMN edit_count INTEGER NOT NULL DEFAULT 0;")
     if "group_code" not in _columns(conn, "sessions"):
         with conn:
             conn.execute("ALTER TABLE sessions ADD COLUMN group_code TEXT CHECK (group_code IN ('lf', 'krt', 'agency'));")

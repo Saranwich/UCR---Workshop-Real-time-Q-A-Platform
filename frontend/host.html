@@ -51,7 +51,11 @@
           <label>คนรักถิ่น (krt) <input type="text" id="combined-krt"></label>
           <label>หน่วยงาน (agency) <input type="text" id="combined-agency"></label>
         </div>
-        <button type="submit">เปิดสรุปรวม</button>
+        <div class="combined-actions">
+          <button type="submit">เปิดสรุปรวม</button>
+          <button type="button" id="btn-export" class="secondary" title="responses.csv, choices_by_person.csv, decision_rules.csv, decision_rules_by_type.csv, discussion-notes.json">ดาวน์โหลดไฟล์สำหรับโมเดล (.zip)</button>
+        </div>
+        <p class="meta">ไฟล์รวมทุกกลุ่มที่ใส่ไว้ข้างบนเป็นชุดเดียว (ใช้ได้กับชุดคำถามระดับร้อน/น้ำท่วม)</p>
       </form>
       <p id="error-msg" class="error" hidden></p>
     </section>
@@ -97,6 +101,17 @@
         <img id="question-img" class="q-img" hidden alt="Question image">
         <div id="results-box"></div>
       </div>
+
+      <form id="note-form" class="box note-form">
+        <h3>จดบันทึกในวง</h3>
+        <p class="meta">บันทึกผูกกับขั้นที่อยู่บนจอตอนกด ไม่ขึ้นจอใหญ่ · ไปอยู่ใน discussion-notes.json ตอนดาวน์โหลด</p>
+        <div class="note-form-row">
+          <label>ปัจจัย <select id="note-tag" required></select></label>
+          <label class="note-text">ความเห็น <textarea id="note-text" rows="2" maxlength="2000" required placeholder="อยากไปศูนย์ชุมชนแต่ต้องลุยน้ำ พาแม่ที่นั่งรถเข็นไปไม่ได้"></textarea></label>
+          <button type="submit">บันทึก</button>
+        </div>
+        <ol id="note-list" class="note-list"></ol>
+      </form>
 
       <div class="box">
         <h3>ลำดับขั้น</h3>
