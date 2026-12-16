@@ -27,6 +27,8 @@ CREATE TABLE IF NOT EXISTS questions (
     -- answer to that earlier question ("why did you move?"). Older databases get both from schema_migrate.py.
     compare_with_question_id TEXT REFERENCES questions(id),
     only_if_changed INTEGER NOT NULL DEFAULT 0 CHECK (only_if_changed IN (0, 1)),
+    -- The other way round: shown only to participants whose answer is the same as before ("why did you stay?").
+    only_if_same INTEGER NOT NULL DEFAULT 0 CHECK (only_if_same IN (0, 1)),
     UNIQUE (question_set_id, order_index),
     FOREIGN KEY (question_set_id) REFERENCES question_sets(id)
 );

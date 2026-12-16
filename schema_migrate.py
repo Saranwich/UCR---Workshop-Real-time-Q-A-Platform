@@ -67,6 +67,9 @@ def migrate(conn: sqlite3.Connection) -> None:
             conn.execute(
                 "ALTER TABLE questions ADD COLUMN only_if_changed INTEGER NOT NULL DEFAULT 0 CHECK (only_if_changed IN (0, 1));"
             )
+    if "only_if_same" not in _columns(conn, "questions"):  # "why did you stay?" follow-ups
+        with conn:
+            conn.execute("ALTER TABLE questions ADD COLUMN only_if_same INTEGER NOT NULL DEFAULT 0 CHECK (only_if_same IN (0, 1));")
     if "edit_count" not in _columns(conn, "responses"):  # first answer and edit count for the model export
         with conn:
             conn.execute("ALTER TABLE responses ADD COLUMN created_at TEXT;")

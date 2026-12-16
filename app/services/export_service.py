@@ -250,12 +250,11 @@ def build_export(conn: sqlite3.Connection, session_ids: list[str]) -> dict[str, 
                     why_kind, prev_place = WHY_FIRST, ""
                 elif previous is not None and previous != place:
                     why_kind, prev_place = WHY_MOVED, SHORT_PLACE.get(previous, previous)
-                elif previous is not None and (pid, f"{q['id']}_why_{place}") in answers:
-                    # Asked only when the level's reason question goes to stayers too (no only_if_changed).
+                elif previous is not None and (pid, f"{q['id']}_whystay_{place}") in answers:
                     why_kind, prev_place = WHY_STAYED, SHORT_PLACE.get(previous, previous)
                 else:
                     why_kind, prev_place = "", ""
-                why_id = f"{q['id']}_why_{place}"
+                why_id = f"{q['id']}_{'whystay' if why_kind == WHY_STAYED else 'why'}_{place}"
                 why = answers.get((pid, why_id)) if why_kind else None
                 # Several reasons may be ticked, plus one typed under "อื่น ๆ".
                 reason_ids = why.choice_ids if why else []

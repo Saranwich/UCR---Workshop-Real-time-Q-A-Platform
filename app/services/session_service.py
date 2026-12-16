@@ -75,6 +75,7 @@ def _follow_up_responses(conn: sqlite3.Connection, question_id: str, static_dir:
             choices=_choice_responses(conn, follow_up["id"], static_dir),
             show_if=follow_up["show_if"],
             only_if_changed=bool(follow_up["only_if_changed"]),
+            only_if_same=bool(follow_up["only_if_same"]),
         )
         for follow_up in session_repo.list_follow_ups(conn, question_id)
     ]

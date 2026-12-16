@@ -370,7 +370,7 @@
       heading.textContent = `คำถามต่อ: ${f.text}`;
       const meta = document.createElement("p");
       meta.className = "meta";
-      const who = f.only_if_changed ? "ถามคนที่ย้ายมา" : "ถามคนที่เลือก";
+      const who = f.only_if_changed ? "ถามคนที่ย้ายมา" : f.only_if_same ? "ถามคนที่อยู่ที่เดิม" : "ถามคนที่เลือก";
       meta.textContent = `${who} ${f.show_if_labels.map((l) => `"${l}"`).join(" หรือ ")} · ตอบแล้ว ${f.answered_count} / ${f.eligible_count} คน`;
       box.append(heading, meta);
       renderResults(box, f.results);

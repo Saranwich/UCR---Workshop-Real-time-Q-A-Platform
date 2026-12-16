@@ -43,7 +43,8 @@ window.Results = (() => {
   function followUpBox(f) {
     const box = el("div", "follow-up-results");
     box.appendChild(el("h3", "", `↳ ${f.text}`));
-    const who = f.only_if_changed ? `คนที่ย้ายมา ${quoted(f.show_if_labels)}` : `คนที่เลือก ${quoted(f.show_if_labels)}`;
+    const who = f.only_if_changed ? `คนที่ย้ายมา ${quoted(f.show_if_labels)}`
+      : f.only_if_same ? `คนที่ยังอยู่ ${quoted(f.show_if_labels)}` : `คนที่เลือก ${quoted(f.show_if_labels)}`;
     if (f.small_group) {
       box.appendChild(el("p", "", `ถาม${who} · ตอบ ${f.answered_count} คน น้อยกว่า 3 คน จึงไม่แสดงตัวเลข เพื่อไม่ให้รู้ว่าใครตอบ`));
       return box;

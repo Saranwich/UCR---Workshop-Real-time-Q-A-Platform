@@ -24,6 +24,7 @@ class FollowUpStats(BaseModel):
     show_if: list[str]  # parent choice IDs that reveal this follow-up
     show_if_labels: list[str]
     only_if_changed: bool = False  # asked only of people whose answer differs from the previous level
+    only_if_same: bool = False  # asked only of people whose answer is the same as at the previous level
     eligible_count: int  # participants whose parent answer reveals this follow-up
     answered_count: int  # of those, how many answered it
     results: QuestionResults | None

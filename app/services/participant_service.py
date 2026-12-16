@@ -45,11 +45,14 @@ class InvalidResponsePayloadError(ParticipantError):
 
 def follow_up_applies(follow_up: dict, picked: set[str], previous: set[str] | None) -> bool:
     """Whether a participant is asked a follow-up: their answer includes a trigger choice and, for an
-    only-if-changed follow-up, it differs from their answer to the earlier question it is compared with."""
+    only-if-changed (only-if-same) follow-up, it differs from (equals) their answer to the earlier question it is
+    compared with."""
     if not set(follow_up["show_if"]) & picked:
         return False
     if follow_up.get("only_if_changed"):
         return previous is not None and previous != picked
+    if follow_up.get("only_if_same"):
+        return previous is not None and previous == picked
     return True
 
 

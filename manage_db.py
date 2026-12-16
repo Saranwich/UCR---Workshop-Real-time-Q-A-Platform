@@ -494,7 +494,8 @@ def import_question_set_from_json(conn: sqlite3.Connection, json_path: Path | st
     # Follow-ups nest under their main question: "follow_ups": [{..., "show_if": ["<parent choice id>"]}].
     # They get order_index values after every main question unless the file sets them.
     # A level question can name the earlier main question it is compared with ("compare_with"); its follow-ups
-    # can then set "only_if_changed": true to be asked only of people whose answer differs from that one.
+    # can then set "only_if_changed": true to be asked only of people whose answer differs from that one,
+    # or "only_if_same": true to be asked only of people whose answer is the same.
     main_orders = [int(q.get("order_index", i)) for i, q in enumerate(questions, start=1)]
     seen_main_ids: set[str] = set()
     next_follow_up_order = max(main_orders, default=0) + 1
@@ -504,8 +505,8 @@ def import_question_set_from_json(conn: sqlite3.Connection, json_path: Path | st
         compare_with = str(q.get("compare_with") or "").strip()
         if compare_with and compare_with not in seen_main_ids:
             raise ValueError(f"Question '{q.get('id')}' compare_with must name an earlier main question, got '{compare_with}'")
-        if q.get("only_if_changed"):
-            raise ValueError(f"Question '{q.get('id')}': only_if_changed applies to follow-ups only")
+        if q.get("only_if_changed") or q.get("only_if_same"):
+            raise ValueError(f"Question '{q.get('id')}': only_if_changed and only_if_same apply to follow-ups only")
         seen_main_ids.add(str(q.get("id", "")).strip())
         follow_ups = q.get("follow_ups") or []
         if follow_ups and str(q.get("type", "")).strip() in ("free_text", "scene"):
@@ -520,8 +521,11 @@ def import_question_set_from_json(conn: sqlite3.Connection, json_path: Path | st
                 raise ValueError(f"Follow-up '{f.get('id')}' show_if has unknown choice id(s): {', '.join(unknown)}")
             if f.get("follow_ups"):
                 raise ValueError(f"Follow-up '{f.get('id')}' cannot have its own follow_ups (one level only)")
-            if f.get("only_if_changed") and not compare_with:
-                raise ValueError(f"Follow-up '{f.get('id')}' has only_if_changed but its question has no compare_with")
+            for flag in ("only_if_changed", "only_if_same"):
+                if f.get(flag) and not compare_with:
+                    raise ValueError(f"Follow-up '{f.get('id')}' has {flag} but its question has no compare_with")
+            if f.get("only_if_changed") and f.get("only_if_same"):
+                raise ValueError(f"Follow-up '{f.get('id')}' cannot be both only_if_changed and only_if_same")
             if f.get("compare_with"):
                 raise ValueError(f"Follow-up '{f.get('id')}': compare_with applies to main questions only")
             rows.append((f, next_follow_up_order, str(q.get("id", "")).strip(), show_if))
@@ -541,6 +545,7 @@ def import_question_set_from_json(conn: sqlite3.Connection, json_path: Path | st
             scene_url = str(q.get("url") or "").strip() or None
             compare_with_id = str(q.get("compare_with") or "").strip() or None
             only_if_changed = 1 if q.get("only_if_changed") else 0
+            only_if_same = 1 if q.get("only_if_same") else 0
             raw_choices = q.get("choices") or []
             choices = [
                 {
@@ -567,10 +572,11 @@ def import_question_set_from_json(conn: sqlite3.Connection, json_path: Path | st
             conn.execute(
                 """
                 INSERT INTO questions (id, question_set_id, order_index, type, text, image_path, parent_question_id,
-                                       scene_url, compare_with_question_id, only_if_changed)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                                       scene_url, compare_with_question_id, only_if_changed, only_if_same)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
                 """,
-                (q_id, set_id, order_index, q_type, text, image_path, parent_id, scene_url, compare_with_id, only_if_changed),
+                (q_id, set_id, order_index, q_type, text, image_path, parent_id, scene_url, compare_with_id, only_if_changed,
+                 only_if_same),
             )
             for choice in choices:
                 conn.execute(

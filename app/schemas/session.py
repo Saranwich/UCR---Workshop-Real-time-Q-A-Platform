@@ -31,6 +31,7 @@ class FollowUpQuestionResponse(BaseModel):
     choices: list[ChoiceResponse]
     show_if: list[str]  # parent choice IDs that reveal this follow-up
     only_if_changed: bool = False  # also requires the parent answer to differ from the compared question
+    only_if_same: bool = False  # also requires the parent answer to equal the compared question's
 
 class QuestionResponse(BaseModel):
     id: str

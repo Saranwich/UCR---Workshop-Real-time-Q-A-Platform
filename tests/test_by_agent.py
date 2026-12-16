@@ -144,7 +144,10 @@ def test_walk_says_where_each_person_went_and_why_they_moved(client: TestClient)
     client.put(f"/api/sessions/{sid}/responses", json={"participant_id": b, "question_id": "t_heat2_why_center", "answer_text": "ไปหาเพื่อน"})
     _answer(client, sid, c, "t_heat2", "home")
     live = client.get(f"/api/sessions/{sid}/walk?question=t_heat2").json()["people"]
-    assert [(p["answered"], p["pending"]) for p in live] == [(True, False)] * 3  # stayed home: no reason asked
+    # Stayed home: asked why they stayed, so pending until they answer or skip it.
+    assert [(p["answered"], p["pending"]) for p in live] == [(True, False), (True, False), (True, True)]
+    client.put(f"/api/sessions/{sid}/responses", json={"participant_id": c, "question_id": "t_heat2_whystay_home", "choice_ids": [], "skip": True})
+    assert client.get(f"/api/sessions/{sid}/walk?question=t_heat2").json()["people"][2]["pending"] is False
     assert client.get(f"/api/sessions/{sid}/walk?question=t_flood2").json()["people"] == []  # neither current nor locked
     client.post(f"/api/sessions/{sid}/lock", headers=HOST_HEADERS)
 
@@ -242,3 +245,11 @@ def test_the_lobby_lists_who_joined_with_their_character(client: TestClient) -> 
     assert people[1]["nickname"] == "" and people[1]["avatar"] in ("short", "bun", "long", "cap", "hat", "glasses")
     assert all(p["key"] not in (a["participant_id"], b) for p in people)  # never the id others could answer with
     assert client.get("/api/sessions/nope/people").status_code == 404
+
+
+def test_only_if_same_is_the_mirror_of_only_if_changed() -> None:
+    from app.services.participant_service import follow_up_applies
+    stay = {"show_if": ["home"], "only_if_same": True}
+    assert follow_up_applies(stay, {"home"}, {"home"})
+    assert not follow_up_applies(stay, {"home"}, {"park"})
+    assert not follow_up_applies(stay, {"home"}, None)  # nothing to compare with

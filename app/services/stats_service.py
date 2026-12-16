@@ -55,6 +55,7 @@ def _question_stats(conn: sqlite3.Connection, session_id: str, question: dict) -
             show_if=follow_up["show_if"],
             show_if_labels=[labels[cid] for cid in follow_up["show_if"] if cid in labels],
             only_if_changed=bool(follow_up["only_if_changed"]),
+            only_if_same=bool(follow_up["only_if_same"]),
             eligible_count=len(eligible),
             answered_count=len(answered),
             results=_question_results(conn, session_id, follow_up),
@@ -429,6 +430,8 @@ def build_walk(conn: sqlite3.Connection, session_id: str, question_id: str) -> W
         for pid, (picked, typed) in answered_follow_ups[f["id"]].items():
             if pid in why or now.get(pid) not in f["show_if"]:
                 continue
+            if q.get("compare_with_question_id") and not follow_up_applies(f, picks.get(pid, set()), before_picks.get(pid)):
+                continue  # answered before they changed their place: not why they are here now
             given = [c["label"] for c in labels if c["id"] in picked] + ([typed] if typed else [])
             if given:
                 why[pid] = given

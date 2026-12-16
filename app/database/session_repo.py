@@ -58,7 +58,7 @@ def list_follow_ups(conn: sqlite3.Connection, parent_question_id: str) -> list[d
     """Return follow-up questions of a parent ordered by order_index, each with its trigger choice IDs."""
     rows = conn.execute(
         """
-        SELECT id, question_set_id, order_index, type, text, image_path, only_if_changed
+        SELECT id, question_set_id, order_index, type, text, image_path, only_if_changed, only_if_same
         FROM questions
         WHERE parent_question_id = ?
         ORDER BY order_index ASC

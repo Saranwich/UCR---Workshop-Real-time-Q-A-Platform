@@ -29,6 +29,8 @@ def _level(qid: str, places: list[dict], previous: str | None) -> dict:
                   "text": "ทำไม", "choices": REASONS}
         if previous:
             follow["only_if_changed"] = True
+            follow_ups.append({"id": f"{qid}_whystay_{place['id']}", "type": "multi_select", "show_if": [place["id"]],
+                               "text": "ทำไมยังเลือกอยู่ที่เดิม", "choices": REASONS, "only_if_same": True})
         follow_ups.append(follow)
     question = {"id": qid, "type": "single_choice", "text": qid, "choices": places, "follow_ups": follow_ups}
     if previous:
@@ -263,10 +265,10 @@ def test_participants_file_maps_codes_to_nicknames(client: TestClient, answered:
 
 def test_a_stayer_asked_why_exports_as_stayed(client: TestClient, answered: tuple[str, str], tmp_path: Path) -> None:
     lf, krt = answered
-    with sqlite3.connect(tmp_path / "w.db") as conn:  # the reason questions now go to everyone, stayers included
-        conn.execute("UPDATE questions SET only_if_changed = 0")
     pid = sqlite3.connect(tmp_path / "w.db").execute("SELECT id FROM participants WHERE session_id = ?", (krt,)).fetchone()[0]
-    _answer(client, krt, pid, "t_heat2_why_home", "comfort")
+    assert client.put(f"/api/sessions/{krt}/responses", json={"participant_id": pid, "question_id": "t_heat2_why_home",
+                                                             "choice_ids": ["comfort"]}).status_code == 409  # movers only
+    _answer(client, krt, pid, "t_heat2_whystay_home", "comfort")
     row = next(r for r in _rows(_export(client, lf, krt), "responses.csv")[1] if r["session"] == krt and r["title"] == "ร้อนกว่าเดิม")
     assert (row["why_kind"], row["reasons"]) == ("เหตุผลที่อยู่ที่เดิม", "reason comfort")
     assert row["prev_place"]
