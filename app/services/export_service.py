@@ -9,6 +9,8 @@ so any id prefix works. The output files and columns match the model's import fi
 - choices_by_person.csv       one row per person, the place at each level and the first level they left home
 - decision_rules.csv          per level and place: count, share, reasons given, typed places
 - decision_rules_by_type.csv  the same split by agent type (a person with several types counts in each)
+- participants.csv            who each person code is: nickname, age and agent type (not a model file; kept apart so the
+                              model files carry no names)
 
 Several sessions (one per community) are combined, so the rule files count everyone, as in one room, and
 person codes (P00, P01, ...) run on across sessions so no two people share one.
@@ -185,6 +187,7 @@ def build_export(conn: sqlite3.Connection, session_ids: list[str]) -> dict[str, 
 
     response_rows: list[list] = []
     by_person_rows: list[list] = []
+    participant_rows: list[list] = []
     # Per level, across sessions: (person, place id, reason labels, typed place, factors).
     picks: dict[str, list[tuple[_Person, str, list[str], str | None, list[str]]]] = {suffix: [] for suffix, *_ in LEVELS}
     level_meta: dict[str, tuple[dict, dict[str, str]]] = {}  # suffix -> (question, place labels)
@@ -214,7 +217,7 @@ def build_export(conn: sqlite3.Connection, session_ids: list[str]) -> dict[str, 
 
         answers = _answers(conn, sid)
         participants = conn.execute(
-            "SELECT id FROM participants WHERE session_id = ? ORDER BY created_at, rowid", (sid,)
+            "SELECT id, age, nickname FROM participants WHERE session_id = ? ORDER BY created_at, rowid", (sid,)
         ).fetchall()
         for prow in participants:
             pid = prow["id"]
@@ -228,6 +231,7 @@ def build_export(conn: sqlite3.Connection, session_ids: list[str]) -> dict[str, 
                 community = COMMUNITY_BY_GROUP.get(session["group_code"] or "", "")
             person = _Person(sid, f"P{number:02d}", pid, community, types, (other_answer.text or "") if other_answer else "")
             number += 1
+            participant_rows.append([sid, person.code, prow["nickname"] or "", prow["age"], community, " | ".join(types)])
 
             places: dict[str, str] = {}  # suffix -> place choice id
             for suffix, hazard, level, scene, title, condition in LEVELS:
@@ -317,4 +321,5 @@ def build_export(conn: sqlite3.Connection, session_ids: list[str]) -> dict[str, 
                                        "ออกจากบ้านครั้งแรก (ร้อน)", "ออกจากบ้านครั้งแรก (น้ำท่วม)"], by_person_rows, quote_header=True),
         "decision_rules.csv": _csv(RULES_COLUMNS, rules_rows),
         "decision_rules_by_type.csv": _csv(RULES_BY_TYPE_COLUMNS, by_type_rows),
+        "participants.csv": _csv(["session", "code", "nickname", "age", "home_community", "agent_type"], participant_rows),
     }

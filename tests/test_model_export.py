@@ -108,7 +108,7 @@ def answered(client: TestClient) -> tuple[str, str]:
     """lf: A works out and cares (2 types), stays home then moves to the park; B (other) goes elsewhere.
     krt: C stays home through every level."""
     lf, krt = _session(client, "lf"), _session(client, "krt")
-    a = client.post(f"/api/sessions/{lf}/join", json={"age": 50}).json()["participant_id"]
+    a = client.post(f"/api/sessions/{lf}/join", json={"age": 50, "nickname": "ป้าแดง"}).json()["participant_id"]
     b = client.post(f"/api/sessions/{lf}/join", json={"age": 60}).json()["participant_id"]
     c = client.post(f"/api/sessions/{krt}/join", json={"age": 70}).json()["participant_id"]
     for sid in (lf, krt):
@@ -142,8 +142,8 @@ def answered(client: TestClient) -> tuple[str, str]:
 
 def test_headers_match_the_model_files(client: TestClient, answered: tuple[str, str]) -> None:
     files = _export(client, *answered)
-    assert set(files) == {"responses.csv", "choices_by_person.csv", "decision_rules.csv",
-                          "decision_rules_by_type.csv"}  # no discussion notes: the note-takers write their own
+    assert set(files) == {"responses.csv", "choices_by_person.csv", "decision_rules.csv", "decision_rules_by_type.csv",
+                          "participants.csv"}  # no discussion notes: the note-takers write their own
     assert _rows(files, "responses.csv")[0] == RESPONSES_HEADER
     assert _rows(files, "choices_by_person.csv")[0] == BY_PERSON_HEADER
     assert _rows(files, "decision_rules.csv")[0] == RULES_HEADER
@@ -244,3 +244,17 @@ def test_answers_from_before_edits_were_kept_leave_those_cells_blank(client: Tes
     rows = [r for r in _rows(_export(client, lf, krt), "responses.csv")[1] if r["session"] == krt]
     assert rows and all((r["first_choice"], r["edits"], r["created"]) == ("", "", "") for r in rows)
     assert all(r["updated"] for r in rows)
+
+
+def test_participants_file_maps_codes_to_nicknames(client: TestClient, answered: tuple[str, str]) -> None:
+    lf, krt = answered
+    files = _export(client, lf, krt)
+    header, people = _rows(files, "participants.csv")
+    assert header == ["session", "code", "nickname", "age", "home_community", "agent_type"]
+    assert [list(p.values()) for p in people] == [
+        [lf, "P00", "ป้าแดง", "50", "ชุมชนหลังแฟลตร่วมพัฒนา",
+         "คนทั่วไป ทำงานนอกบ้าน | มีกลุ่มเปราะบางในบ้าน ต้องมีคนอยู่บ้านทั้งวัน"],
+        [lf, "P01", "", "60", "ชุมชนหลังแฟลตร่วมพัฒนา", "อื่น ๆ"],
+        [krt, "P02", "", "70", "ชุมชนคนรักถิ่น", "หัวหน้าครัวเรือน ทำงานอยู่บ้าน"],
+    ]
+    assert all("ป้าแดง" not in data.decode("utf-8") for name, data in files.items() if name != "participants.csv")
