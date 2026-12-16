@@ -183,8 +183,8 @@ def build_agent_summary(conn: sqlite3.Connection, session_id: str, question_id: 
     empty = AgentSummaryResponse(session_id=session_id, title=session["title"], places=[], levels=[], agents=[])
     if routine is None:
         return empty
-    locked = set(session_repo.list_locked_question_ids(conn, session_id))
-    # Locked levels, and the one the room is answering now when it is asked for (the big screen shows it live).
+    locked = _closed_question_ids(conn, session)
+    # Locked levels (every answered one once the session has ended), and the one the room is answering now when it is asked for (the big screen shows it live).
     live = question_id if question_id is not None and question_id == session["current_question_id"] else None
     level_qs = [q for q in steps if q["order_index"] > routine["order_index"] and (q["id"] in locked or q["id"] == live)
                 and q["type"] not in (QUESTION_TYPE_FREE_TEXT, "scene") and question_id in (None, q["id"])]
@@ -341,12 +341,21 @@ def for_screen(stats: SessionStatsResponse) -> SessionStatsResponse:
     return stats.model_copy(update={"follow_ups": _screen_follow_ups(stats.follow_ups)})
 
 
+def _closed_question_ids(conn: sqlite3.Connection, session: dict) -> set[str]:
+    """Questions whose results may be shown: the locked ones and, once the session has ended, every question anyone
+    answered (a level the host moved past without Lock & Reveal still belongs in the end-of-session recap)."""
+    closed = set(session_repo.list_locked_question_ids(conn, session["id"]))
+    if session["status"] == "ENDED":
+        closed |= {row[0] for row in conn.execute("SELECT DISTINCT question_id FROM responses WHERE session_id = ?", (session["id"],))}
+    return closed
+
+
 def build_summary(conn: sqlite3.Connection, session_id: str) -> SessionSummaryResponse:
     """Results of every locked main question, with the same rules as the big screen."""
     session = session_repo.get_session(conn, session_id)
     if session is None:
         raise SessionNotFoundError(f"Session '{session_id}' not found")
-    locked = set(session_repo.list_locked_question_ids(conn, session_id))
+    locked = _closed_question_ids(conn, session)
     questions = []
     asked = [q for q in session_repo.list_questions_for_set(conn, session["question_set_id"]) if q["type"] != "scene"]
     for index, question in enumerate(asked, start=1):  # numbered among question steps, as the room saw them
@@ -419,7 +428,7 @@ def build_walk(conn: sqlite3.Connection, session_id: str, question_id: str) -> W
     steps = session_repo.list_questions_for_set(conn, session["question_set_id"])
     q = next((s for s in steps if s["id"] == question_id), None)
     empty = WalkResponse(question_id=question_id, places=[], people=[])
-    locked = question_id in set(session_repo.list_locked_question_ids(conn, session_id))
+    locked = question_id in _closed_question_ids(conn, session)
     shown = question_id == session["current_question_id"] or locked
     if q is None or q["type"] in (QUESTION_TYPE_FREE_TEXT, "scene") or not shown:
         return empty

@@ -277,3 +277,19 @@ def test_reasons_carry_their_base_for_shares(client: TestClient) -> None:
     g = client.get(f"/api/sessions/{sid}/agent-summary?question=t_heat1").json()["agents"][0]
     assert g["reasoned"] == 2  # c gave no reason: not in the base
     assert g["reasons"][0]["count"] == 2  # comfort: 2 of 2 = 100%
+
+
+def test_an_ended_session_recaps_levels_the_host_did_not_lock(client: TestClient) -> None:
+    sid = _session(client, "lf")
+    (a,) = _join(client, sid, 1)
+    _go(client, sid, "t_q1_routine")
+    _answer(client, sid, a, "t_q1_routine", "carer")
+    client.post(f"/api/sessions/{sid}/lock", headers=HOST_HEADERS)
+    for level in ("t_heat1", "t_heat2"):  # answered, then Next without Lock & Reveal
+        _go(client, sid, level)
+        _answer(client, sid, a, level, "home")
+    levels = lambda: [lv["question_id"] for lv in client.get(f"/api/sessions/{sid}/agent-summary?hazard=ความร้อน").json()["levels"]]  # noqa: E731
+    assert levels() == []  # still running: only locked levels are shown
+    assert client.post(f"/api/sessions/{sid}/end", headers=HOST_HEADERS).status_code == 200
+    assert levels() == ["t_heat1", "t_heat2"]
+    assert client.get(f"/api/sessions/{sid}/walk?question=t_heat1").json()["people"]
