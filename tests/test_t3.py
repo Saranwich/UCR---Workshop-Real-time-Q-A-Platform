@@ -209,7 +209,8 @@ def test_get_participant_state_enforces_anti_bias_isolation(env: tuple[TestClien
     assert res_b.status_code == 200
     body_b = res_b.json()
     assert body_b["my_response"] is None
-    assert set(body_b.keys()) == {"participant", "session", "my_response"}
+    assert body_b["my_follow_up_responses"] == []  # only this participant's own follow-up answers
+    assert set(body_b.keys()) == {"participant", "session", "my_response", "my_follow_up_responses", "my_previous_choice_ids"}
 
 
 def test_get_participant_state_rejects_unknown_or_cross_session_participant(env: tuple[TestClient, Path]) -> None:

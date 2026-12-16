@@ -105,7 +105,7 @@ erDiagram
 3. **`choices`**
    - ใช้ Composite Primary Key `(question_id, id)` ทำให้แต่ละข้อตั้งรหัสตัวเลือกเป็น `c1` ถึง `c4` ของตัวเองได้โดยไม่ชนกัน
    - ข้อที่เป็น `free_text` จะไม่มีแถวในตาราง `choices` (ตอนส่ง API ออกไปให้ส่งเป็น `choices: []` เสมอ)
-   - ข้อที่เป็น `single_choice` หรือ `multi_select` มีตัวเลือกได้สูงสุด 4 ข้อ (และฝั่งหน้าบ้านยังคงรองรับกรณี `choices` เป็น `[]` ได้โดยไม่พัง)
+   - ข้อที่เป็น `single_choice` หรือ `multi_select` มีตัวเลือกได้สูงสุด 6 ข้อ (และฝั่งหน้าบ้านยังคงรองรับกรณี `choices` เป็น `[]` ได้โดยไม่พัง)
 4. **`sessions`**
    - ผูกกับ `question_set_id` (FK) เพื่อระบุชัดว่าห้องนี้กำลังรันชุดคำถามชุดไหนอยู่
    - เก็บ `current_question_id` เป็น `NULL` ขณะอยู่ในสถานะ `LOBBY`
@@ -118,7 +118,7 @@ erDiagram
    - เก็บ `answer_text` (nullable) สำหรับคำถามประเภท `free_text` โดยเฉพาะ ส่วนข้อที่เป็นตัวเลือกจะเก็บ `NULL` แล้วเก็บตัวเลือกที่เลือกไว้ในตาราง `response_choices`
    - **Anti-Bias:** ถ้าผู้เข้าร่วมไม่ตอบข้อไหน จะไม่มีแถวในตารางนี้เลย (ไม่ใส่ค่า default แทน)
 8. **`response_choices`** (Normalized จาก `answer_json` เพื่อไม่เก็บ JSON ใน DB)
-   - เก็บตัวเลือกที่ผู้เข้าร่วมเลือกสำหรับคำถาม `single_choice` (1 แถว) และ `multi_select` (1–4 แถว)
+   - เก็บตัวเลือกที่ผู้เข้าร่วมเลือกสำหรับคำถาม `single_choice` (1 แถว) และ `multi_select` (1–6 แถว)
    - ใช้ Composite FK `(response_id, question_id)` อ้างอิง `responses(id, question_id)` (`ON DELETE CASCADE`) และ `(question_id, choice_id)` อ้างอิง `choices(question_id, id)` เพื่อป้องกันการส่งตัวเลือกข้ามข้อตั้งแต่ระดับฐานข้อมูล และทำ `GROUP BY choice_id` สรุปผลกราฟแท่งด้วย SQL ได้ทันที
 
 ---
@@ -146,7 +146,7 @@ flowchart TD
     Main -- "เลือก Set (1..N)" --> SetMenu["Set Submenu"]
     SetMenu -- "0" --> Main
     SetMenu -- "1 View" --> ViewQ["แสดงรายการคำถามทั้งหมดใน Set"] --> SetMenu
-    SetMenu -- "2 Insert" --> AddQ["เพิ่มคำถามใหม่ (+ ตัวเลือก 1-4 ข้อ)"] --> SetMenu
+    SetMenu -- "2 Insert" --> AddQ["เพิ่มคำถามใหม่ (+ ตัวเลือก 1-6 ข้อ)"] --> SetMenu
     SetMenu -- "3 Edit" --> AskEdit["รับ question_id (ตรวจว่ามีจริง)"] --> EditMenu["Edit Question Submenu"]
     SetMenu -- "4 Remove" --> DelQ["ลบคำถาม (กันลบถ้ามี responses)"] --> SetMenu
     SetMenu -- "5 Switch" --> SwapQ["รับรูปแบบ idA-idB แล้วสลับ order_index"] --> SetMenu
@@ -155,7 +155,7 @@ flowchart TD
     EditMenu -- "1" --> EType["แก้ Type"] --> EditMenu
     EditMenu -- "2" --> EText["แก้คำถามหลัก"] --> EditMenu
     EditMenu -- "3" --> EImg["แก้ Image Path"] --> EditMenu
-    EditMenu -- "4" --> EChoice["แก้ Choices (1-4 ข้อ)"] --> EditMenu
+    EditMenu -- "4" --> EChoice["แก้ Choices (1-6 ข้อ)"] --> EditMenu
 ```
 
 ### รายละเอียดแต่ละเมนู
@@ -167,7 +167,7 @@ flowchart TD
 2. **Set Submenu (หลังเลือก Question Set):**
    - `0` Back to Main Menu
    - `1` View Questions (แสดง `id`, `order_index`, `type`, `text`, `image_path` และ `choices` ของทุกข้อ)
-   - `2` Insert Question (เพิ่มคำถามใหม่ และถ้าเป็น `single_choice`/`multi_select` ให้กรอกตัวเลือก 1–4 ข้อ)
+   - `2` Insert Question (เพิ่มคำถามใหม่ และถ้าเป็น `single_choice`/`multi_select` ให้กรอกตัวเลือก 1–6 ข้อ)
    - `3` Edit Question (ถาม `question_id` ก่อน ถ้าเจอจึงแสดงข้อมูลข้อนั้นแล้วเข้า Edit Question Submenu)
    - `4` Remove Question (ถาม `question_id` แล้วลบ โดยป้องกันการลบถ้ามี `responses` ผูกอยู่แล้ว)
    - `5` Switch Questions (รับรูปแบบ `<idA>-<idB>` เพื่อสลับ `order_index` ของสองข้อในชุดเดียวกัน)

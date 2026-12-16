@@ -3,43 +3,57 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Big Screen — UCR Workshop</title>
+  <title>จอใหญ่ · UCR Workshop</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@600&family=Sarabun:wght@400;500;600&display=swap">
+  <link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/theme.css">
   <link rel="stylesheet" href="/assets/screen.css">
 </head>
 <body>
   <main class="screen">
+    <div class="brandbar"><img src="/assets/brand/baan-yu-yen-logo.webp" alt="บ้านอยู่เย็น Happy Home Resilient Community" width="186" height="50"><span class="proj"><b>Future Scenario &amp; Behavioural Decision Lab</b><small>โครงการเสริมสร้างขีดความสามารถในการปรับตัวต่อภัยน้ำท่วมและภัยความร้อน ผ่านแนวทางการแก้ไขปัญหาโดยอาศัยธรรมชาติเป็นฐาน · ริมคลองเปรมประชากร</small></span></div>
     <header class="top">
       <h1 id="title">UCR Workshop</h1>
       <div class="meta">
-        <span id="participants-count">Participants: 0</span>
-        <span id="ws-status">Connecting...</span>
+        <span id="participants-count">เข้าร่วม 0 คน</span>
+        <span id="ws-status" class="status-dot">กำลังเชื่อมต่อ</span>
       </div>
     </header>
 
     <section id="lobby-view" class="panel" hidden>
-      <h2>Scan QR Code to Join</h2>
-      <img id="qr-img" class="qr" alt="Join QR Code">
+      <h2>สแกน QR เพื่อร่วมตอบ</h2>
+      <img id="qr-img" class="qr" alt="QR สำหรับเข้าร่วม">
       <p id="join-url" class="join-url"></p>
-      <p class="big-count">Joined: <strong id="lobby-count">0</strong></p>
+      <p class="big-count">เข้าร่วมแล้ว <strong id="lobby-count">0</strong></p>
     </section>
 
     <section id="question-view" class="panel" hidden>
       <div class="q-header">
-        <span id="q-progress">Question 1 / 1</span>
-        <span id="answered-stat">Answered: 0 / 0</span>
-        <span id="lock-badge" class="badge" hidden>LOCKED</span>
+        <span id="q-progress"></span>
+        <span id="answered-stat"></span>
+        <span id="lock-badge" class="badge" hidden>ปิดรับคำตอบแล้ว</span>
       </div>
       <h2 id="q-text" class="q-text"></h2>
       <img id="q-img" class="q-img" hidden alt="Question image">
       <div id="results-container" class="results"></div>
     </section>
 
+    <section id="scene-view" hidden>
+      <iframe id="scene-frame" class="scene-frame" title="ฉากจากทีมฉากทัศน์"></iframe>
+    </section>
+
     <section id="ended-view" class="panel" hidden>
-      <h2>Workshop Ended</h2>
-      <p>Thank you for participating!</p>
+      <h2>จบกิจกรรมแล้ว ขอบคุณทุกคนครับ</h2>
+      <p>สรุปผลทุกข้อที่ปิดรับคำตอบแล้ว</p>
+      <div id="summary-container" class="summary"></div>
     </section>
   </main>
+  <footer class="partners"><img src="/assets/brand/partners.webp" alt="ThaiCI by Environmental Fund, IKI International Climate Initiative, GIZ, มหาวิทยาลัยธรรมศาสตร์ และหน่วยงานร่วม" width="1200" height="73"></footer>
 
+  <script src="/assets/results.js"></script>
   <script src="/assets/screen.js"></script>
 </body>
 </html>

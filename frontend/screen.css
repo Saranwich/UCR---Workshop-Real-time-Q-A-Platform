@@ -1,17 +1,11 @@
-* {
-  box-sizing: border-box;
-}
-
+/* Big screen on the projector: read from the back of the room. */
 body {
-  font-family: system-ui, -apple-system, sans-serif;
-  background: #ffffff;
-  color: #111827;
-  margin: 0;
-  padding: 24px;
+  background: var(--paper);
+  padding: clamp(16px, 3vh, 32px) clamp(24px, 4vw, 56px);
 }
 
 .screen {
-  max-width: 1100px;
+  max-width: 1600px;
   margin: 0 auto;
 }
 
@@ -19,113 +13,391 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 2px solid #e5e7eb;
-  padding-bottom: 12px;
-  margin-bottom: 24px;
+  gap: 24px;
+  padding-bottom: 14px;
+  margin-bottom: clamp(16px, 3vh, 28px);
+  border-bottom: 1px solid var(--line);
 }
 
 .top h1 {
   margin: 0;
-  font-size: 28px;
+  font-size: clamp(16px, 1.3vw, 22px);
 }
 
 .meta {
   display: flex;
-  gap: 20px;
-  font-size: 18px;
-  color: #374151;
+  gap: 24px;
+  font-size: clamp(13px, 1vw, 17px);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
 }
 
-.panel {
-  text-align: center;
+/* Lobby: words on the left, the QR code on the right. */
+#lobby-view {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: clamp(32px, 5vw, 72px);
+  align-content: center;
+  align-items: start;
+  min-height: 60vh;
 }
 
-.qr {
-  width: 280px;
-  height: 280px;
-  border: 1px solid #d1d5db;
-  padding: 8px;
-  background: #ffffff;
+#lobby-view h2 {
+  grid-column: 1;
+  margin: 0 0 20px;
+  font-size: clamp(28px, 3.2vw, 52px);
+}
+
+#lobby-view .qr {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: center;
+  width: clamp(220px, 24vw, 360px);
+  height: clamp(220px, 24vw, 360px);
+  padding: clamp(14px, 1.4vw, 24px);
+  border-radius: 24px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(15, 53, 80, 0.06);
 }
 
 .join-url {
-  font-size: 20px;
-  font-family: monospace;
-  margin: 12px 0;
+  grid-column: 1;
+  margin: 0 0 clamp(20px, 4vh, 40px);
+  font-size: clamp(14px, 1.2vw, 20px);
+  color: var(--ink-2);
+  word-break: break-all;
 }
 
 .big-count {
-  font-size: 28px;
+  grid-column: 1;
+  margin: 0;
+  font-size: clamp(16px, 1.4vw, 22px);
+  color: var(--ink-2);
 }
 
+.big-count strong {
+  display: block;
+  font-size: clamp(48px, 5.4vw, 96px);
+  line-height: 1.1;
+  color: var(--accent-ink);
+}
+
+/* Question */
 .q-header {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  font-size: 20px;
-  color: #4b5563;
-  margin-bottom: 16px;
+  gap: 24px;
+  font-size: clamp(14px, 1.1vw, 18px);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
 }
 
-.badge {
-  background: #fef3c7;
-  border: 2px solid #d97706;
-  color: #92400e;
-  padding: 4px 12px;
-  border-radius: 6px;
-  font-weight: 700;
+.q-header .badge {
+  margin-left: auto;
+  padding: 2px 12px;
+  font-size: clamp(13px, 1vw, 16px);
 }
 
 .q-text {
-  font-size: 34px;
-  text-align: left;
-  margin: 12px 0 20px;
+  max-width: 28em;
+  margin: 10px 0 clamp(16px, 3vh, 24px);
+  font-size: clamp(24px, 2.4vw, 40px);
+  line-height: 1.35;
 }
 
 .q-img {
   max-width: 100%;
   max-height: 320px;
-  margin-bottom: 20px;
-  border: 1px solid #d1d5db;
+  margin-bottom: 24px;
+  border-radius: var(--r-card);
 }
 
 .results {
-  text-align: left;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .bar-row {
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  padding: 12px 16px;
-  background: #f9fafb;
+  padding: clamp(10px, 1.4vh, 14px) clamp(14px, 1.2vw, 20px);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
 }
 
 .bar-label {
   display: flex;
   justify-content: space-between;
-  font-size: 22px;
-  margin-bottom: 6px;
+  align-items: baseline;
+  gap: 24px;
+  margin-bottom: 8px;
+  font-size: clamp(16px, 1.4vw, 23px);
+}
+
+.bar-label strong {
+  flex: none;
+  font-size: clamp(15px, 1.25vw, 21px);
+  font-weight: 500;
+  color: var(--ink-2);
 }
 
 .bar-track {
-  height: 16px;
-  background: #e5e7eb;
-  border-radius: 4px;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--track);
   overflow: hidden;
 }
 
 .bar-fill {
   height: 100%;
-  background: #2563eb;
+  border-radius: 7px;
+  background: var(--c, var(--bar));
+  transition: width 400ms var(--ease);
+}
+
+/* Each bar keeps its choice's colour (same as on the phones); the most chosen gets a coloured outline. */
+.bar-row:has(.top-tag) {
+  border-color: var(--c, var(--accent));
+  box-shadow: inset 0 0 0 1px var(--c, var(--accent));
+  background: var(--c-soft, var(--surface));
+}
+
+.bar-row:has(.top-tag) .bar-label strong {
+  color: var(--ink);
+}
+
+.bar-label > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.top-tag {
+  padding: 2px 10px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: #ffffff;
+  font-size: clamp(11px, 0.85vw, 14px);
+  font-weight: 500;
+  vertical-align: 4px;
 }
 
 .text-answer {
-  border: 1px solid #d1d5db;
+  padding: clamp(10px, 1.4vh, 14px) clamp(14px, 1.2vw, 20px);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  font-size: clamp(16px, 1.3vw, 21px);
+}
+
+.follow-up-results {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 6px 32px;
+  padding: 2px 0 2px 18px;
+  border-left: 3px solid var(--accent-soft);
+}
+
+.follow-up-results h3 {
+  margin: 0;
+  font-size: clamp(16px, 1.3vw, 21px);
+}
+
+.follow-up-results p {
+  margin: 0;
+  font-size: clamp(13px, 1vw, 16px);
+  color: var(--ink-2);
+}
+
+.follow-up-results .bar-label {
+  font-size: clamp(15px, 1.2vw, 19px);
+}
+
+/* While people answer: the choices (same colours and numbers as on the phones) and how many have answered;
+   results stay hidden until the host locks the question. */
+#question-view:has(.waiting) #answered-stat {
+  display: none;
+}
+
+.waiting {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(20px, 3.5vh, 36px);
+}
+
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choice-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: clamp(56px, 8vh, 84px);
+  padding: 12px clamp(16px, 1.4vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  font-size: clamp(17px, 1.55vw, 26px);
+  line-height: 1.4;
+}
+
+.choice-card .choice-num {
+  font-size: clamp(16px, 1.3vw, 22px);
+}
+
+.answer-progress {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 24px;
+  row-gap: 8px;
+  padding: clamp(16px, 2.4vh, 24px) clamp(18px, 1.6vw, 28px);
+  border-radius: var(--r-card);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+
+.answer-count {
+  margin: 0;
+  font-size: clamp(16px, 1.35vw, 22px);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.answer-count strong {
+  font-size: clamp(30px, 2.8vw, 48px);
+  line-height: 1;
+  color: var(--ink);
+}
+
+.answer-track {
+  height: 12px;
   border-radius: 6px;
-  padding: 12px 16px;
-  font-size: 22px;
-  background: #f9fafb;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.answer-fill {
+  height: 100%;
+  border-radius: 6px;
+  background: var(--accent);
+  transition: width 400ms var(--ease);
+}
+
+.answer-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: clamp(14px, 1.05vw, 17px);
+  color: var(--ink-3);
+}
+
+/* End of the session */
+#ended-view h2 {
+  margin: 0 0 8px;
+  font-size: clamp(26px, 2.4vw, 38px);
+}
+
+#ended-view > p {
+  margin: 0;
+  font-size: clamp(15px, 1.2vw, 19px);
+  color: var(--ink-2);
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  margin-top: 28px;
+}
+
+.summary-question h3 {
+  margin: 0 0 4px;
+  font-size: clamp(19px, 1.7vw, 26px);
+}
+
+.summary-question > p {
+  margin: 0 0 16px;
+  font-size: clamp(14px, 1.05vw, 17px);
+  color: var(--ink-2);
+}
+
+/* Scene step: the scenario team's page fills the whole screen. */
+body.scene-mode {
+  padding: 0;
+}
+
+body.scene-mode .top {
+  display: none;
+}
+
+.scene-frame {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  border: 0;
+  background: var(--paper);
+}
+
+/* Project brand on the projector: a little smaller, and out of the way of full-screen scenes. */
+.screen .brandbar img {
+  height: clamp(36px, 4.5vh, 48px);
+}
+
+.partners img {
+  width: min(640px, 70%);
+}
+
+body.scene-mode .brandbar,
+body.scene-mode .partners {
+  display: none;
+}
+
+/* Revealed results need the whole height: drop the partner strip there (the logo stays at the top). */
+body:has(.bar-row) .partners {
+  display: none;
+}
+
+/* Short projectors (e.g. 1366×768): keep the brand to one line and tighten the result rows. */
+@media (max-height: 820px) {
+  .screen .brandbar {
+    padding-bottom: 8px;
+  }
+
+  .screen .brandbar .proj small {
+    display: none;
+  }
+
+  .top {
+    margin-bottom: 12px;
+  }
+
+  .bar-row {
+    padding-block: 8px;
+  }
+
+  .bar-label {
+    margin-bottom: 4px;
+  }
+}
+
+/* Hazard levels: how many moved since the previous level, above the results. */
+.changed-note {
+  margin: 0 0 12px;
+  font-size: clamp(16px, 1.35vw, 22px);
+  color: var(--ink-2);
+}
+
+.changed-note strong {
+  font-size: 1.4em;
+  color: var(--heat-ink);
 }
