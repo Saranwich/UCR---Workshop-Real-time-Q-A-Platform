@@ -82,9 +82,9 @@ def test_agent_summary_lists_each_agent_with_levels_top_place_and_reasons(client
     level = agents[1]["levels"][0]
     assert {k: level[k] for k in ("question_id", "answered_count", "counts", "top")} == {
         "question_id": "t_heat1", "answered_count": 2, "counts": {"home": 1, "park": 1}, "top": ["home", "park"]}
-    # Each reason sits under the place it was given for.
-    assert level["reasons"] == {"home": [{"label": "สภาพภายในบ้าน (ร้อน / น้ำเข้า)", "count": 1}],
-                                "park": [{"label": "ความสบายของพื้นที่", "count": 1}]}
+    # Each reason sits under the place it was given for, as the choice the person picked (not the model's factor).
+    assert level["reasons"] == {"home": [{"label": "reason indoor", "count": 1}],
+                                "park": [{"label": "reason comfort", "count": 1}]}
     assert level["reasoned"] == {"home": 1, "park": 1}
     # Reasons come back as the model's factors, whatever the wording on the phone.
     assert {(r["label"], r["count"]) for r in agents[1]["reasons"]} == {("สภาพภายในบ้าน (ร้อน / น้ำเข้า)", 1), ("ความสบายของพื้นที่", 1)}
@@ -293,3 +293,30 @@ def test_an_ended_session_recaps_levels_the_host_did_not_lock(client: TestClient
     assert client.post(f"/api/sessions/{sid}/end", headers=HOST_HEADERS).status_code == 200
     assert levels() == ["t_heat1", "t_heat2"]
     assert client.get(f"/api/sessions/{sid}/walk?question=t_heat1").json()["people"]
+
+
+def test_level_reasons_per_place_are_the_picked_choices_movers_and_stayers_together(client: TestClient) -> None:
+    sid = _session(client, "lf")
+    a, b = _join(client, sid, 2)
+    _go(client, sid, "t_q1_routine")
+    for pid in (a, b):
+        _answer(client, sid, pid, "t_q1_routine", "carer")
+    client.post(f"/api/sessions/{sid}/lock", headers=HOST_HEADERS)
+    _go(client, sid, "t_heat1")
+    _answer(client, sid, a, "t_heat1", "park")
+    _answer(client, sid, b, "t_heat1", "home")
+    client.post(f"/api/sessions/{sid}/lock", headers=HOST_HEADERS)
+    _go(client, sid, "t_heat2")
+    _answer(client, sid, a, "t_heat2", "home")  # moved home
+    _answer(client, sid, a, "t_heat2_why_home", "indoor", "care")
+    _answer(client, sid, b, "t_heat2", "home")  # stayed home, asked in the stayers' wording
+    _answer(client, sid, b, "t_heat2_whystay_home", "indoor")
+    client.post(f"/api/sessions/{sid}/lock", headers=HOST_HEADERS)
+    summary = client.get(f"/api/sessions/{sid}/agent-summary?question=t_heat2").json()
+    (agent,) = [g for g in summary["agents"] if g["agent"]]
+    (level,) = agent["levels"]
+    # The same choice counts once per person whichever wording they saw, shown in the movers' wording.
+    assert level["reasons"] == {"home": [{"label": "reason indoor", "count": 2}, {"label": "reason care", "count": 1}]}
+    assert level["reasoned"] == {"home": 2}
+    # Over the whole level they are still the model's factors.
+    assert all(not r["label"].startswith(("reason", "still")) for r in agent["reasons"])

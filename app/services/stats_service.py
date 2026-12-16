@@ -202,20 +202,27 @@ def build_agent_summary(conn: sqlite3.Connection, session_id: str, question_id: 
         for c in choices:
             places.setdefault(c["id"], c["label"])
         levels.append(SummaryLevel(question_id=q["id"], hazard=f"{known[0]} {known[1]}" if known else "", title=known[2] if known else q["text"]))
-        # Reasons count as the model's factors: each person once per factor, whatever wording it came from, and
-        # under the place the reason question was about (its trigger choice).
+        # Over the whole level the reasons count as the model's factors: each person once per factor, whatever wording
+        # it came from. Under each place (the trigger choice of the reason question) they are the choices people
+        # picked, in the movers' wording; a stayer's reworded choice has the same id, so it counts with it.
         chosen_now = stats_repo.list_chosen_choice_ids(conn, session_id, q["id"])
         reasons: set[tuple[str, str]] = set()
-        by_place: set[tuple[str, str, str]] = set()  # (pid, place, factor)
-        for f in session_repo.list_follow_ups(conn, q["id"]):
+        by_place: set[tuple[str, str, str]] = set()  # (pid, place, choice label)
+        follow_ups = sorted(session_repo.list_follow_ups(conn, q["id"]), key=lambda f: bool(f.get("only_if_same")))
+        wording: dict[tuple[str, str], str] = {}  # (place, choice id) -> label, the movers' wording first
+        for f in follow_ups:
             if f["type"] == QUESTION_TYPE_FREE_TEXT or not f["show_if"]:
                 continue
             labels = {c["id"]: c["label"] for c in session_repo.list_choices_for_question(conn, f["id"])}
+            for place in f["show_if"]:
+                for cid, label in labels.items():
+                    wording.setdefault((place, cid), label)
             for pid, (picked, typed) in stats_repo.list_answers(conn, session_id, f["id"]).items():
                 factors = {FACTORS.get(cid, labels[cid]) for cid in picked if cid in labels} | ({OTHER_REASON} if typed else set())
                 reasons.update((pid, factor) for factor in factors)
                 for place in set(f["show_if"]) & chosen_now.get(pid, set()):
-                    by_place.update((pid, place, factor) for factor in factors)
+                    said = {wording[(place, cid)] for cid in picked if cid in labels} | ({OTHER_REASON} if typed else set())
+                    by_place.update((pid, place, label) for label in said)
         level_data.append((q["id"], chosen_now, reasons, by_place))
 
     groups = [(n, a["id"], AGENT_TYPES.get(a["id"], a["label"])) for n, a in enumerate(agents, start=1)]

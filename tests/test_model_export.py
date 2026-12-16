@@ -17,6 +17,7 @@ import manage_db
 HOST_PIN = "pin"
 HOST_HEADERS = {"X-Host-Pin": HOST_PIN}
 REASONS = [{"id": r, "label": f"reason {r}"} for r in ("indoor", "comfort", "distance", "care", "preference")]
+STAY_REASONS = [{"id": r["id"], "label": f"still {r['label']}"} for r in REASONS]  # stayers' wording, same ids
 HEAT_PLACES = [{"id": "home", "label": "อยู่บ้าน"}, {"id": "park", "label": "ไปนั่งสวนหย่อม"},
                {"id": "center", "label": "ไปศูนย์ชุมชน"}, {"id": "elsewhere", "label": "ไปที่อื่น (บอกได้)"}]
 FLOOD_PLACES = [p for p in HEAT_PLACES if p["id"] != "park"]
@@ -30,7 +31,7 @@ def _level(qid: str, places: list[dict], previous: str | None) -> dict:
         if previous:
             follow["only_if_changed"] = True
             follow_ups.append({"id": f"{qid}_whystay_{place['id']}", "type": "multi_select", "show_if": [place["id"]],
-                               "text": "ทำไมยังเลือกอยู่ที่เดิม", "choices": REASONS, "only_if_same": True})
+                               "text": "ทำไมยังเลือกอยู่ที่เดิม", "choices": STAY_REASONS, "only_if_same": True})
         follow_ups.append(follow)
     question = {"id": qid, "type": "single_choice", "text": qid, "choices": places, "follow_ups": follow_ups}
     if previous:
@@ -270,5 +271,5 @@ def test_a_stayer_asked_why_exports_as_stayed(client: TestClient, answered: tupl
                                                              "choice_ids": ["comfort"]}).status_code == 409  # movers only
     _answer(client, krt, pid, "t_heat2_whystay_home", "comfort")
     row = next(r for r in _rows(_export(client, lf, krt), "responses.csv")[1] if r["session"] == krt and r["title"] == "ร้อนกว่าเดิม")
-    assert (row["why_kind"], row["reasons"]) == ("เหตุผลที่อยู่ที่เดิม", "reason comfort")
+    assert (row["why_kind"], row["reasons"]) == ("เหตุผลที่อยู่ที่เดิม", "still reason comfort")
     assert row["prev_place"]
