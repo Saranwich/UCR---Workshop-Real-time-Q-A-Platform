@@ -574,7 +574,9 @@
     }
     showFeedback(feedbackText);
     if (data.my_response) {
-      const next = nextOpenStep(stepIndex + 1);
+      // On to the very next step, answered or not: going back over answers ("แก้ไข") then passes through each
+      // follow-up, a skipped one included, so it can be filled in.
+      const next = stepIndex + 1 < steps().length ? stepIndex + 1 : -1;
       if (next !== stepIndex) {
         stepIndex = next;
         renderedQuestionId = null;
