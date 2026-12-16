@@ -1,5 +1,6 @@
 """Model export: the hazard-level answers as the model's CSV files, plus the note-taker's notes."""
 
+import sqlite3
 import csv
 import io
 import json
@@ -258,3 +259,14 @@ def test_participants_file_maps_codes_to_nicknames(client: TestClient, answered:
         [krt, "P02", "", "70", "ชุมชนคนรักถิ่น", "หัวหน้าครัวเรือน ทำงานอยู่บ้าน"],
     ]
     assert all("ป้าแดง" not in data.decode("utf-8") for name, data in files.items() if name != "participants.csv")
+
+
+def test_a_stayer_asked_why_exports_as_stayed(client: TestClient, answered: tuple[str, str], tmp_path: Path) -> None:
+    lf, krt = answered
+    with sqlite3.connect(tmp_path / "w.db") as conn:  # the reason questions now go to everyone, stayers included
+        conn.execute("UPDATE questions SET only_if_changed = 0")
+    pid = sqlite3.connect(tmp_path / "w.db").execute("SELECT id FROM participants WHERE session_id = ?", (krt,)).fetchone()[0]
+    _answer(client, krt, pid, "t_heat2_why_home", "comfort")
+    row = next(r for r in _rows(_export(client, lf, krt), "responses.csv")[1] if r["session"] == krt and r["title"] == "ร้อนกว่าเดิม")
+    assert (row["why_kind"], row["reasons"]) == ("เหตุผลที่อยู่ที่เดิม", "reason comfort")
+    assert row["prev_place"]

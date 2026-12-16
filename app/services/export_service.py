@@ -81,6 +81,7 @@ OTHER_REASON = "อื่น ๆ"  # a reason typed next to the ticks
 COMMUNITY_BY_GROUP = {"lf": "ชุมชนหลังแฟลตร่วมพัฒนา", "krt": "ชุมชนคนรักถิ่น", "agency": "หน่วยงาน"}
 WHY_FIRST = "เหตุผลตั้งต้น"
 WHY_MOVED = "เหตุผลที่เปลี่ยนที่"
+WHY_STAYED = "เหตุผลที่อยู่ที่เดิม"  # not in the model's sample files: stayers were not asked there
 NEVER_LEFT = "ไม่ออกจากบ้านเลย"
 
 RESPONSES_COLUMNS = ["session", "code", "home_community", "agent_type", "n_types", "profile_other", "hazard", "level",
@@ -249,6 +250,9 @@ def build_export(conn: sqlite3.Connection, session_ids: list[str]) -> dict[str, 
                     why_kind, prev_place = WHY_FIRST, ""
                 elif previous is not None and previous != place:
                     why_kind, prev_place = WHY_MOVED, SHORT_PLACE.get(previous, previous)
+                elif previous is not None and (pid, f"{q['id']}_why_{place}") in answers:
+                    # Asked only when the level's reason question goes to stayers too (no only_if_changed).
+                    why_kind, prev_place = WHY_STAYED, SHORT_PLACE.get(previous, previous)
                 else:
                     why_kind, prev_place = "", ""
                 why_id = f"{q['id']}_why_{place}"

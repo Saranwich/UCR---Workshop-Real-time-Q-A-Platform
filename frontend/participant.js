@@ -175,6 +175,14 @@
     if (!q.text.includes("{previous}")) return q.text;
     const labels = new Map((currentSession.current_question.choices || []).map((c) => [c.id, c.label.replace(/\s*\(.*\)$/, "")]));
     const previous = (myPreviousChoiceIds || []).map((cid) => labels.get(cid) || "").filter(Boolean).join(", ");
+    // Same place as the level before: the "why did you change?" question asks why they stayed instead.
+    const picked = currentMyResponse ? currentMyResponse.choice_ids : [];
+    const stayed = myPreviousChoiceIds && picked.length > 0 && picked.length === myPreviousChoiceIds.length
+      && picked.every((cid) => myPreviousChoiceIds.includes(cid));
+    if (stayed && q.id !== currentSession.current_question.id) {
+      const hint = (q.text.match(/\s*(\([^)]*\))\s*$/) || ["", ""])[1];
+      return `ยังเลือก${previous}เหมือนเดิม เหตุผลที่ไม่เปลี่ยนคืออะไรคะ?${hint ? ` ${hint}` : ""}`;
+    }
     return q.text.replace("{previous}", previous);
   }
 
