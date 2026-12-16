@@ -9,8 +9,8 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@600&family=Sarabun:wght@400;500;600&display=swap">
   <link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
   <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
-  <link rel="stylesheet" href="/assets/theme.css">
-  <link rel="stylesheet" href="/assets/host.css">
+  <link rel="stylesheet" href="/assets/theme.css?v=20261216">
+  <link rel="stylesheet" href="/assets/host.css?v=20261216">
 </head>
 <body>
   <main class="container">
@@ -53,7 +53,7 @@
         </div>
         <div class="combined-actions">
           <button type="submit">เปิดสรุปรวม</button>
-          <button type="button" id="btn-export" class="secondary" title="responses.csv, choices_by_person.csv, decision_rules.csv, decision_rules_by_type.csv">ดาวน์โหลดไฟล์สำหรับโมเดล (.zip)</button>
+          <button type="button" id="btn-export" class="secondary" title="responses.csv, choices_by_person.csv, decision_rules.csv, decision_rules_by_type.csv, participants.csv">ดาวน์โหลดไฟล์สำหรับโมเดล (.zip)</button>
         </div>
         <p class="meta">ไฟล์รวมทุกกลุ่มที่ใส่ไว้ข้างบนเป็นชุดเดียว (ใช้ได้กับชุดคำถามระดับร้อน/น้ำท่วม)</p>
       </form>
@@ -77,15 +77,6 @@
         </div>
       </div>
 
-      <div class="controls">
-        <button id="btn-start" type="button">Start</button>
-        <button id="btn-prev" type="button">Prev</button>
-        <button id="btn-lock" type="button" title="ปิดรับคำตอบข้อนี้ แล้วขึ้นผลบนจอใหญ่">Lock &amp; Reveal</button>
-        <button id="btn-next" type="button">Next</button>
-        <button id="btn-end" type="button" class="danger">End Session</button>
-        <button id="btn-return" type="button" class="return" hidden></button>
-      </div>
-
       <div class="stats-bar">
         <span>Participants: <strong id="total-participants">0</strong></span>
         <span>Answered: <strong id="answered-count">0</strong></span>
@@ -100,6 +91,15 @@
         <ul id="follow-up-list" class="follow-up-list" hidden></ul>
         <img id="question-img" class="q-img" hidden alt="Question image">
         <div id="results-box"></div>
+      </div>
+
+      <div class="controls">
+        <button id="btn-start" type="button">Start</button>
+        <button id="btn-prev" type="button">Prev</button>
+        <button id="btn-lock" type="button" title="ปิดรับคำตอบข้อนี้ แล้วขึ้นผลบนจอใหญ่">Lock &amp; Reveal</button>
+        <button id="btn-next" type="button">Next</button>
+        <button id="btn-end" type="button" class="danger">End Session</button>
+        <button id="btn-return" type="button" class="return" hidden></button>
       </div>
 
       <div class="box">

@@ -9,8 +9,9 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@600&family=Sarabun:wght@400;500;600&display=swap">
   <link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
   <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
-  <link rel="stylesheet" href="/assets/theme.css">
-  <link rel="stylesheet" href="/assets/screen.css">
+  <link rel="stylesheet" href="/assets/theme.css?v=20261216">
+  <link rel="stylesheet" href="/assets/screen.css?v=20261218b">
+  <link rel="stylesheet" href="/assets/thanks.css?v=20261218b">
 </head>
 <body>
   <main class="screen">
@@ -19,7 +20,7 @@
       <h1 id="title">UCR Workshop</h1>
       <div class="meta">
         <span id="participants-count">เข้าร่วม 0 คน</span>
-        <span id="ws-status" class="status-dot">กำลังเชื่อมต่อ</span>
+        <span id="ws-status" class="status-dot" hidden></span>
       </div>
     </header>
 
@@ -28,6 +29,7 @@
       <img id="qr-img" class="qr" alt="QR สำหรับเข้าร่วม">
       <p id="join-url" class="join-url"></p>
       <p class="big-count">เข้าร่วมแล้ว <strong id="lobby-count">0</strong></p>
+      <ul id="lobby-people" class="lobby-people" aria-label="ผู้ที่เข้าร่วมแล้ว"></ul>
     </section>
 
     <section id="question-view" class="panel" hidden>
@@ -41,9 +43,8 @@
       <div id="results-container" class="results"></div>
     </section>
 
-    <section id="scene-view" hidden>
-      <iframe id="scene-frame" class="scene-frame" title="ฉากจากทีมฉากทัศน์"></iframe>
-    </section>
+    <!-- Scene pages are loaded ahead and kept here (hidden) for the whole session; see screen.js. -->
+    <section id="scene-view"></section>
 
     <section id="ended-view" class="panel" hidden>
       <h2>จบกิจกรรมแล้ว ขอบคุณทุกคนครับ</h2>
@@ -53,7 +54,8 @@
   </main>
   <footer class="partners"><img src="/assets/brand/partners.webp" alt="ThaiCI by Environmental Fund, IKI International Climate Initiative, GIZ, มหาวิทยาลัยธรรมศาสตร์ และหน่วยงานร่วม" width="1200" height="73"></footer>
 
-  <script src="/assets/results.js"></script>
-  <script src="/assets/screen.js"></script>
+  <script src="/assets/thanks.js?v=20261218a"></script>
+  <script src="/assets/results.js?v=20261216b"></script>
+  <script src="/assets/screen.js?v=20261218b"></script>
 </body>
 </html>

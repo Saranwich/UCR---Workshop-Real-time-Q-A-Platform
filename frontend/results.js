@@ -71,5 +71,49 @@ window.Results = (() => {
     }
   }
 
-  return { el, renderBars, renderQuestionResults };
+  // Agent colours, the same as the outfit on the phones (frontend/avatar.js).
+  const AGENT_COLOR = {
+    out_work: "#2f7fd0",
+    carer: "#e0607a",
+    home_work: "#e8952f",
+    elder_carer: "#8a63c9",
+    other: "#25a383",
+  };
+
+  // Questions after the daily-routine question: one stacked bar per agent type, split by the same choice
+  // colours and numbers as the bars above. Every group is shown, however small.
+  function renderByAgent(container, groups, choiceOrder) {
+    if (!groups || !groups.length) return;
+    const box = el("div", "by-agent");
+    box.appendChild(el("h3", "", "แยกตาม Agent"));
+    const order = new Map(choiceOrder.map((c, i) => [c.choice_id, i + 1]));
+    for (const g of groups) {
+      const row = el("div", "agent-row");
+      const head = el("div", "agent-head");
+      const chip = el("span", "agent-chip", g.agent ? `Agent ${g.agent}` : "ไม่ระบุ");
+      chip.style.background = AGENT_COLOR[g.choice_id] || "#8b97a1";
+      head.append(chip, el("span", "agent-label", g.label), el("span", "agent-n", `${g.answered_count} คน`));
+      row.appendChild(head);
+      if (g.small_group || !g.choice_counts) {
+        row.appendChild(el("p", "agent-hidden", "ไม่ถึง 3 คน จึงไม่แสดงว่าเลือกอะไร"));
+      } else {
+        const bar = el("div", "agent-bar");
+        for (const c of g.choice_counts) {
+          if (!c.count) continue;
+          const pct = (c.count / Math.max(g.answered_count, 1)) * 100;
+          const seg = el("div", "agent-seg");
+          seg.dataset.c = String(order.get(c.choice_id) || 9);
+          seg.style.flexBasis = `${pct}%`;
+          seg.title = `${c.label}: ${c.count} คน`;
+          seg.append(el("span", "choice-num", String(order.get(c.choice_id) || "")), el("span", "agent-seg-count", `${c.count} คน`));
+          bar.appendChild(seg);
+        }
+        row.appendChild(bar);
+      }
+      box.appendChild(row);
+    }
+    container.appendChild(box);
+  }
+
+  return { el, renderBars, renderQuestionResults, renderByAgent };
 })();

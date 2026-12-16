@@ -83,6 +83,74 @@ body {
   color: var(--accent-ink);
 }
 
+/* Waiting room: everyone who joined, by character and name, under the QR row. */
+.lobby-people {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(clamp(96px, 7.2vw, 132px), 1fr));
+  gap: clamp(8px, 1vh, 16px) clamp(8px, 0.8vw, 16px);
+  margin: clamp(24px, 4vh, 48px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lobby-person {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.lobby-person img {
+  width: clamp(72px, 5.6vw, 104px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.lobby-person span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: clamp(15px, 1.1vw, 20px);
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.lobby-person span.unnamed {
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+.lobby-person.pop {
+  animation: lobby-pop 520ms var(--ease) both;
+}
+
+.lobby-people.many {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(80px, 5.4vw, 104px), 1fr));
+}
+
+.lobby-people.many .lobby-person img {
+  width: clamp(56px, 4.2vw, 80px);
+}
+
+.lobby-people.many .lobby-person span {
+  font-size: clamp(13px, 0.95vw, 17px);
+}
+
+@keyframes lobby-pop {
+  0% { opacity: 0; transform: translateY(16px) scale(0.4); }
+  60% { opacity: 1; transform: translateY(-6px) scale(1.08); }
+  100% { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lobby-person.pop { animation: none; }
+}
+
 /* Question */
 .q-header {
   display: flex;
@@ -97,6 +165,49 @@ body {
   margin-left: auto;
   padding: 2px 12px;
   font-size: clamp(13px, 1vw, 16px);
+}
+
+/* While answers are coming in; locked is the orange default */
+.q-header .badge.open {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.lock-toast {
+  position: fixed;
+  top: 42%;
+  left: 50%;
+  z-index: 50;
+  translate: -50% -50%;
+  padding: 20px 40px;
+  border-radius: 16px;
+  background: var(--heat-ink);
+  color: #ffffff;
+  font-family: var(--font-head, inherit);
+  font-size: clamp(32px, 3.4vw, 60px);
+  font-weight: 500;
+  box-shadow: 0 12px 32px rgb(15 53 80 / 0.25);
+  animation: lock-in 240ms ease-out;
+  transition: opacity 500ms ease, scale 500ms ease;
+}
+
+.lock-toast.out {
+  opacity: 0;
+  scale: 0.96;
+}
+
+@keyframes lock-in {
+  from {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lock-toast {
+    animation: none;
+    transition: none;
+  }
 }
 
 .q-text {
@@ -339,6 +450,8 @@ body.scene-mode .top {
   display: none;
 }
 
+/* Every scene page stays loaded at full size; only the current one is visible, and only on a scene step.
+   (visibility, not display: a hidden page keeps its size, so its map does not have to redraw when shown.) */
 .scene-frame {
   position: fixed;
   inset: 0;
@@ -346,6 +459,13 @@ body.scene-mode .top {
   height: 100vh;
   border: 0;
   background: var(--paper);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+body.scene-mode .scene-frame.current {
+  visibility: visible;
+  pointer-events: auto;
 }
 
 /* Project brand on the projector: a little smaller, and out of the way of full-screen scenes. */
@@ -400,4 +520,1248 @@ body:has(.bar-row) .partners {
 .changed-note strong {
   font-size: 1.4em;
   color: var(--heat-ink);
+}
+
+/* Results split by agent type (questions after the daily-routine question). */
+.results-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(16px, 1.6vw, 28px);
+  align-items: start;
+}
+
+.results-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.results-split .by-agent {
+  position: sticky;
+  top: 12px;
+  margin-top: 0;
+}
+
+@media (max-width: 1100px) {
+  .results-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.by-agent {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+  padding: clamp(12px, 1.4vh, 16px) clamp(14px, 1.2vw, 20px);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.by-agent h3 {
+  margin: 0;
+  font-size: clamp(17px, 1.5vw, 24px);
+}
+
+.agent-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 6px;
+  font-size: clamp(15px, 1.25vw, 20px);
+}
+
+.agent-chip {
+  flex: none;
+  padding: 2px 10px;
+  border-radius: 8px;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.agent-label {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink-2);
+}
+
+.agent-n {
+  flex: none;
+  color: var(--ink-2);
+}
+
+.agent-bar {
+  display: flex;
+  overflow: hidden;
+  height: clamp(28px, 3.4vh, 38px);
+  border-radius: 8px;
+  background: var(--track);
+}
+
+.agent-seg {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--c);
+  color: var(--c-ink);
+  font-size: clamp(13px, 1.1vw, 18px);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.agent-seg + .agent-seg {
+  border-left: 2px solid var(--surface);
+}
+
+.agent-seg .choice-num {
+  font-size: 0.85em;
+}
+
+.agent-hidden {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: clamp(14px, 1.1vw, 18px);
+}
+
+/* End-of-session recap by agent: one card per agent type. */
+.agent-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin-top: -8px;
+  font-size: clamp(15px, 1.2vw, 19px);
+  color: var(--ink-2);
+}
+
+.agent-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.place-dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.agent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 470px), 1fr));
+  gap: clamp(14px, 1.4vw, 24px);
+}
+
+.agent-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.agent-card-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px 8px;
+}
+
+/* The agent's colour is the outfit colour of its avatars on the phones; a touch darker so white text reads. */
+.agent-card-chip {
+  flex: none;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--agent) 85%, #000);
+  color: #ffffff;
+  font-size: clamp(18px, 1.45vw, 24px);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.agent-card-who {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  font-size: clamp(15px, 1.2vw, 19px);
+}
+
+.agent-card-who strong {
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.agent-card-who span {
+  flex: none;
+  color: var(--ink-2);
+}
+
+.agent-levels {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 4px 18px 12px;
+}
+
+.agent-level {
+  display: grid;
+  grid-template-columns: minmax(112px, 32%) minmax(0, 1fr) minmax(72px, 24%);
+  align-items: center;
+  gap: 12px;
+  font-size: clamp(13px, 1vw, 16px);
+}
+
+.agent-level-name {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.agent-level-name small {
+  color: var(--ink-3);
+  font-size: 0.82em;
+}
+
+.agent-level .agent-bar {
+  height: clamp(20px, 2.4vh, 26px);
+}
+
+.agent-bar-empty {
+  align-self: center;
+  padding-left: 8px;
+  color: var(--ink-3);
+  font-size: 0.9em;
+}
+
+.agent-level-top {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.agent-level-top[data-c] {
+  color: color-mix(in srgb, var(--c) 75%, var(--ink));
+}
+
+.agent-reasons {
+  margin-top: auto;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.agent-reasons h4 {
+  margin: 0 0 8px;
+  font-size: clamp(14px, 1.05vw, 16px);
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+.agent-reasons ol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agent-reasons li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(14px, 1.1vw, 18px);
+}
+
+.agent-reason-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.agent-reasons li strong {
+  flex: none;
+  min-width: 2ch;
+  text-align: right;
+}
+
+.agent-reasons-none {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: clamp(14px, 1.05vw, 17px);
+}
+
+/* One locked question after the routine question: a card per agent type, then everyone together. */
+.q-agents {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 1.5vh, 18px);
+}
+
+.q-agents .agent-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: clamp(10px, 1vw, 16px);
+}
+
+.q-agent-card .agent-card-head {
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 12px 16px 6px;
+}
+
+.q-agent-n {
+  margin-left: auto;
+  color: var(--ink-2);
+  font-size: clamp(15px, 1.2vw, 19px);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Two lines kept for every label so the cards line up row by row. */
+.q-agent-label {
+  flex-basis: 100%;
+  min-height: 2.6em;
+  font-size: clamp(14px, 1.1vw, 18px);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.q-agent-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 16px 12px;
+}
+
+.q-agent-top {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.q-agent-top-cap {
+  color: var(--ink-3);
+  font-size: clamp(13px, 0.95vw, 15px);
+}
+
+.q-agent-top-line {
+  display: flex;
+  min-height: calc(clamp(22px, 1.9vw, 32px) * 1.2);  /* same height when a tie uses the smaller size */
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.q-agent-top-name {
+  min-width: 0;
+  font-size: clamp(22px, 1.9vw, 32px);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.q-agent-top-name.tie {
+  font-size: clamp(18px, 1.45vw, 24px);
+}
+
+.q-agent-top-n {
+  flex: none;
+  color: var(--ink-2);
+  font-size: clamp(15px, 1.2vw, 19px);
+  font-variant-numeric: tabular-nums;
+}
+
+.q-agents .agent-bar {
+  height: clamp(26px, 3vh, 34px);
+  transform-origin: left center;
+  animation: q-bar-grow 620ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.q-agents .agent-seg {
+  font-size: clamp(14px, 1.15vw, 18px);
+  font-variant-numeric: tabular-nums;
+}
+
+.place-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: clamp(14px, 1.05vw, 17px);
+  color: var(--ink-2);
+}
+
+.place-counts li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.place-counts strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.q-agent-card .agent-reasons {
+  padding: 10px 16px 14px;
+}
+
+/* Everyone: one quieter row under the cards. */
+.q-agents-all {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas: "head bar";
+  align-items: center;
+  gap: 6px 20px;
+  padding: clamp(10px, 1.3vh, 14px) clamp(16px, 1.3vw, 22px);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.q-agents-all-head {
+  grid-area: head;
+  display: flex;
+  flex-direction: column;
+  min-width: 90px;
+  font-size: clamp(18px, 1.5vw, 24px);
+  line-height: 1.25;
+}
+
+.q-agents-all-head span {
+  color: var(--ink-2);
+  font-size: 0.8em;
+}
+
+.q-agents-all .agent-bar {
+  grid-area: bar;
+  height: clamp(30px, 3.4vh, 40px);
+}
+
+.q-agents-all .agent-seg {
+  flex-shrink: 1;
+  min-width: max-content;
+  padding: 0 12px;
+}
+
+@keyframes q-bar-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-agents .agent-bar,
+  .rank-fill {
+    animation: none;
+  }
+}
+
+/* One agent's places, most chosen first. */
+.rank-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rank-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr) 2ch;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(14px, 1.1vw, 18px);
+  color: var(--ink-2);
+}
+
+.rank-bars li:first-child {
+  color: var(--ink);
+}
+
+.rank-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rank-track {
+  height: 10px;
+  border-radius: 4px;
+  background: var(--track);
+}
+
+.rank-fill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--c);
+  transform-origin: left center;
+  animation: q-bar-grow 620ms var(--ease) both;
+}
+
+.rank-bars strong {
+  color: var(--ink);
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A place named on its own colour, the same as its bar segment. */
+.place-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: var(--c);
+  color: var(--c-ink);
+  font-weight: 600;
+}
+
+.place-tag strong {
+  color: inherit;
+}
+
+.place-counts {
+  gap: 8px;
+}
+
+.agent-legend {
+  gap: 8px;
+}
+
+/* Reasons under the place they were given for. */
+.reason-group + .reason-group {
+  margin-top: 8px;
+}
+
+.reason-place {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--c-soft);
+  color: color-mix(in srgb, var(--c) 55%, var(--ink));
+  font-size: clamp(13px, 1vw, 16px);
+  font-weight: 600;
+}
+
+/* After a place question is locked: the 3D map of everyone's characters, a compact recap under it. */
+.q-walk {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.walk-stage {
+  position: relative;
+  overflow: hidden;
+  height: clamp(300px, 39vh, 520px);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: #e8f2f8;
+}
+
+.walk-stage {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.walk-stage:active {
+  cursor: grabbing;
+}
+
+.walk-zoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 4;
+  display: flex;
+  gap: 4px;
+}
+
+.walk-zoom button {
+  min-width: 40px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.92);
+  color: var(--ink);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.walk-zoom button:hover {
+  background: #ffffff;
+}
+
+.walk-zoom button:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+.walk-zoom .walk-zoom-all {
+  font-size: 15px;
+}
+
+/* At the whole map there is nothing to reset */
+.walk-stage:not(.zoomed) .walk-zoom-all {
+  display: none;
+}
+
+/* Replay after the lock: start / previous / next / everyone, bottom centre of the map */
+.walk-replay {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  z-index: 4;
+  display: flex;
+  gap: 6px;
+  translate: -50% 0;
+}
+
+.walk-replay[hidden],
+.walk-replay button[hidden],
+.walk-caption[hidden] {
+  display: none;
+}
+
+.walk-replay button {
+  height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.94);
+  color: var(--ink);
+  font: inherit;
+  font-size: clamp(16px, 1.1vw, 19px);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.walk-replay button.primary {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.walk-replay button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.walk-replay button:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+/* Who is walking now: one line over the sky, above the place names */
+.walk-caption {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 4;
+  max-width: calc(100% - 32px);
+  padding: 8px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.95);
+  box-shadow: 0 6px 20px rgb(15 53 80 / 0.12);
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.walk-caption-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.walk-caption-head strong {
+  color: var(--ink);
+  font-family: var(--font-head);
+  font-size: clamp(22px, 1.7vw, 30px);
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.walk-caption-n {
+  color: var(--ink-3);
+  font-size: clamp(14px, 1vw, 17px);
+  font-variant-numeric: tabular-nums;
+}
+
+.walk-caption-agent {
+  align-self: center;
+  padding: 1px 10px;
+  border-radius: 8px;
+  color: #ffffff;
+  font-size: clamp(14px, 1vw, 17px);
+  font-weight: 500;
+}
+
+.walk-caption-move {
+  color: var(--ink);
+  font-size: clamp(20px, 1.5vw, 26px);
+  font-weight: 600;
+}
+
+.walk-caption-why {
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: clamp(17px, 1.2vw, 21px);
+  text-overflow: ellipsis;
+}
+
+/* During the replay: the person walking now stands out; "from" shows once someone has been shown */
+.walk-stage.stepping .walk-name:not(.done) .walk-from {
+  display: none;
+}
+
+.walk-name.current {
+  z-index: 3;
+  background: #e8590c;
+  color: #ffffff;
+}
+
+.walk-name.current .walk-from {
+  color: #ffffff;
+}
+
+.walk-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.walk-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.walk-overlay > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+
+/* Place name over its building, with how many are there now. */
+.walk-place {
+  z-index: 2;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: -44px 0 0;
+  padding: 4px 14px;
+  border-radius: 8px;
+  background: var(--c);
+  color: var(--c-ink);
+  font-family: var(--font-head);
+  font-size: clamp(18px, 1.5vw, 26px);
+  font-weight: 600;
+  white-space: nowrap;
+  translate: -50% 0;
+}
+
+.walk-place strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.walk-name {
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 96px;
+  translate: -50% 0;
+  padding: 1px 6px 2px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.88);
+  color: var(--ink);
+  font-size: clamp(11px, 0.8vw, 14px);
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.walk-name b,
+.walk-from {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.walk-name b {
+  font-weight: 500;
+}
+
+/* Where they came from, in that place's colour (darkened to read on white); "ที่เดิม" stays grey */
+.walk-from {
+  color: color-mix(in srgb, var(--c, var(--ink-3)) 70%, #000);
+  font-size: 0.85em;
+}
+
+.walk-from.stayed {
+  color: var(--ink-3);
+}
+
+/* Still choosing on their phone: not answered this level yet, or picked a place and still giving reasons */
+.walk-name.not-yet {
+  opacity: 0.55;
+}
+
+.walk-name:has(.pending) {
+  z-index: 2;
+  max-width: none;
+}
+
+.walk-from.pending {
+  color: var(--heat-ink);
+  font-weight: 600;
+}
+
+/* Why they moved, over the head of whoever moved, a few at a time. */
+.walk-bubble {
+  z-index: 3;
+  max-width: 220px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: clamp(13px, 0.95vw, 16px);
+  line-height: 1.35;
+  translate: -50% -100%;
+  opacity: 0;
+  transition: opacity 300ms var(--ease);
+}
+
+.walk-bubble::after {
+  content: "";
+  position: absolute;
+  bottom: -6px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  border-right: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
+  background: #ffffff;
+  translate: -50% 0;
+  rotate: 45deg;
+}
+
+.walk-bubble.on {
+  opacity: 1;
+}
+
+.walk-bubble.covered {
+  visibility: hidden;
+}
+
+/* Pointed at or tapped: name, place and every reason, over the head */
+.walk-stage.pointing {
+  cursor: pointer;
+}
+
+.walk-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  max-width: 280px;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--ink);
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 6px 18px rgb(15 53 80 / 0.16);
+  color: var(--ink);
+  font-size: clamp(14px, 1vw, 17px);
+  line-height: 1.35;
+  translate: -50% calc(-100% - 6px);
+  pointer-events: none;
+}
+
+.walk-tip[hidden] {
+  display: none;
+}
+
+.walk-tip b {
+  font-weight: 600;
+}
+
+.walk-tip-place {
+  margin-left: 8px;
+  color: var(--ink-3);
+}
+
+.walk-tip ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.walk-tip-none {
+  margin: 4px 0 0;
+  color: var(--ink-3);
+}
+
+.q-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.agent-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 10px;
+}
+
+.agent-cell {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.agent-cell-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.agent-cell .agent-card-chip {
+  font-size: clamp(15px, 1.15vw, 19px);
+  padding: 2px 10px;
+}
+
+.agent-cell-n {
+  color: var(--ink-2);
+  font-size: clamp(14px, 1vw, 17px);
+}
+
+.agent-cell-who {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-size: clamp(15px, 1.05vw, 18px);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.agent-cell-line {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: clamp(14px, 1vw, 17px);
+  line-height: 1.45;
+}
+
+.agent-cell-line strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .walk-bubble {
+    transition: none;
+  }
+}
+
+/* End of the session: one hazard at a time, its levels played on the map */
+.hazard-recap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hazard-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hazard-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.hazard-tab {
+  height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: clamp(17px, 1.25vw, 22px);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.hazard-tab[aria-selected="true"] {
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.hazard-steps {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.hazard-level-name {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 18ch;
+  margin: 0;
+  justify-content: center;
+}
+
+.hazard-level-n {
+  color: var(--ink-3);
+  font-size: clamp(15px, 1.05vw, 18px);
+  font-variant-numeric: tabular-nums;
+}
+
+.hazard-level-name strong {
+  color: var(--ink);
+  font-family: var(--font-head);
+  font-size: clamp(22px, 1.7vw, 30px);
+  font-weight: 500;
+}
+
+.hazard-nav,
+.hazard-play {
+  height: 44px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: clamp(17px, 1.2vw, 21px);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.hazard-nav {
+  width: 44px;
+  font-size: 26px;
+  line-height: 1;
+}
+
+.hazard-play {
+  padding: 0 18px;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #ffffff;
+}
+
+.hazard-play.on {
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.hazard-nav:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.hazard-tab:focus-visible,
+.hazard-nav:focus-visible,
+.hazard-play:focus-visible,
+.hazard-level:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+/* Where everyone was at each level; the level on the map is outlined */
+.hazard-levels {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr)) auto;
+  gap: 8px;
+}
+
+.hazard-level {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 200ms var(--ease), border-color 200ms var(--ease);
+}
+
+.hazard-level.on {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+  opacity: 1;
+}
+
+.hazard-level-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  overflow: hidden;
+  font-size: clamp(14px, 1vw, 17px);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hazard-level-head b {
+  font-variant-numeric: tabular-nums;
+}
+
+.hazard-stack {
+  display: flex;
+  gap: 2px;
+  height: 28px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.hazard-stack > span {
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  background: var(--c);
+  color: var(--c-ink);
+  font-size: clamp(13px, 0.95vw, 16px);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.hazard-stack > .hazard-stack-empty {
+  flex: 1;
+  background: var(--track);
+  color: var(--ink-3);
+  font-weight: 400;
+}
+
+.hazard-legend {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
+.hazard-legend .place-tag {
+  font-size: clamp(13px, 0.9vw, 15px);
+}
+
+/* One short card per agent type for the hazard */
+.hazard-agents {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.hazard-agent {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--agent);
+  border-radius: 12px;
+  background: var(--surface);
+  font-size: clamp(14px, 1vw, 17px);
+}
+
+.hazard-agent-tag {
+  padding: 1px 8px;
+  border-radius: 6px;
+  background: var(--agent);
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.hazard-agent-name {
+  overflow: hidden;
+  color: var(--ink-2);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hazard-agent-when {
+  grid-column: 1 / -1;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.hazard-agent-why {
+  grid-column: 1 / -1;
+  color: var(--ink-2);
+}
+
+.hazard-recap + .agent-legend {
+  margin-top: 24px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hazard-level {
+    transition: none;
+  }
+}
+
+/* Agent card at the end: heat and flood apart, each with its levels and its own reasons */
+.agent-hazard + .agent-hazard {
+  border-top: 2px solid var(--line-strong);
+}
+
+.agent-hazard-name {
+  margin: 12px 18px 6px;
+  color: var(--ink);
+  font-family: var(--font-head);
+  font-size: clamp(17px, 1.3vw, 21px);
+  font-weight: 500;
+}
+
+.agent-hazard .agent-reasons {
+  margin-top: 0;
+  padding-top: 10px;
+}
+
+/* The agent cards show one hazard at a time: the one picked in the tabs */
+.agent-grid[data-show="heat"] .agent-hazard[data-hazard="flood"],
+.agent-grid[data-show="flood"] .agent-hazard[data-hazard="heat"],
+.agent-grid[data-show] .agent-hazard[data-hazard] .agent-hazard-name {
+  display: none;
+}
+
+.agent-grid[data-show] .agent-hazard + .agent-hazard {
+  border-top: 0;
+}
+
+.agent-tabs {
+  align-self: flex-start;
+  margin-bottom: 12px;
 }
