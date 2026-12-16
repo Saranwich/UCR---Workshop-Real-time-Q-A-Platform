@@ -429,7 +429,7 @@ export function createWalk() {
     if (here) tip.appendChild(el("span", "walk-tip-place", shortLabel(here.label)));
     if (info.answered === false) tip.appendChild(el("p", "walk-tip-none", "ยังไม่ตอบข้อนี้"));
     else if (info.pending) tip.appendChild(el("p", "walk-tip-none", "กำลังบอกเหตุผล…"));
-    else if (!reasons.length) tip.appendChild(el("p", "walk-tip-none", "ไม่ได้ถามเหตุผล (อยู่ที่เดิม)"));
+    else if (!reasons.length) tip.appendChild(el("p", "walk-tip-none", "ไม่ใส่เหตุผล"));
     else {
       const list = el("ul", "");
       for (const r of reasons) list.appendChild(el("li", "", r));

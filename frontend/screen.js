@@ -400,7 +400,7 @@
   let walkLoading = null;
   function loadWalk() {
     if (!walkLoading) {
-      walkLoading = import("/assets/walk3d.js?v=20261217y")
+      walkLoading = import("/assets/walk3d.js?v=20261218a")
         .then((kit) => { walkView = kit.createWalk(); })
         .catch((err) => { console.warn("3D map unavailable, showing cards", err); });
     }
