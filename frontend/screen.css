@@ -1735,51 +1735,6 @@ body:has(.bar-row) .partners {
 }
 
 /* One short card per agent type for the hazard */
-.hazard-agents {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 8px;
-}
-
-.hazard-agent {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: baseline;
-  gap: 2px 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--agent);
-  border-radius: 12px;
-  background: var(--surface);
-  font-size: clamp(14px, 1vw, 17px);
-}
-
-.hazard-agent-tag {
-  padding: 1px 8px;
-  border-radius: 6px;
-  background: var(--agent);
-  color: #ffffff;
-  font-weight: 500;
-}
-
-.hazard-agent-name {
-  overflow: hidden;
-  color: var(--ink-2);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.hazard-agent-when {
-  grid-column: 1 / -1;
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.hazard-agent-why {
-  grid-column: 1 / -1;
-  color: var(--ink-2);
-}
-
 .hazard-recap + .agent-legend {
   margin-top: 24px;
 }

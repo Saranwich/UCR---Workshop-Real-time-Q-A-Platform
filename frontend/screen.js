@@ -815,8 +815,7 @@
     steps.append(prev, levelName, next, play);
     bar.append(tabs, steps);
     const strip = el("div", "hazard-levels");
-    const agents = el("div", "hazard-agents");
-    box.append(bar, walkView.element, strip, agents);
+    box.append(bar, walkView.element, strip);
     summaryContainer.appendChild(box);
     walkView.setReplayable(false);
 
@@ -833,7 +832,6 @@
       showCardsHazard((HAZARDS.find((x) => x.name === h.name) || HAZARDS[0]).key);
       tabButtons.forEach((b, j) => b.setAttribute("aria-selected", String(j === i)));
       drawStrip(h);
-      drawAgents(h);
       go(0, true);
     }
 
@@ -914,27 +912,6 @@
         legend.appendChild(item);
       }
       strip.appendChild(legend);
-    }
-
-    // Per agent type: the first level at which most of them were away from home, and their top reason.
-    function drawAgents(h) {
-      const home = (h.data.places.find((p) => p.choice_id === "home") || h.data.places[0] || {}).choice_id;
-      agents.replaceChildren(...h.data.agents.filter((g) => g.levels.some((x) => x.answered_count)).map((g) => {
-        const card = el("div", "hazard-agent");
-        card.style.setProperty("--agent", AGENT_COLOR[g.choice_id] || "#8b97a1");
-        const tag = el("span", "hazard-agent-tag", g.agent ? `Agent ${g.agent}` : "ไม่ระบุ");
-        const name = el("span", "hazard-agent-name", g.label);
-        const left = h.data.levels.findIndex((lv) => {
-          const at = g.levels.find((x) => x.question_id === lv.question_id);
-          return at && at.answered_count && (at.counts[home] || 0) * 2 < at.answered_count;
-        });
-        const when = el("span", "hazard-agent-when",
-          left < 0 ? "ส่วนใหญ่อยู่บ้านทุกระดับ" : `ส่วนใหญ่ออกจากบ้านตั้งแต่ระดับ ${left + 1}`);
-        const why = el("span", "hazard-agent-why", g.reasons.length
-          ? `เหตุผลอันดับ 1 ${shortLabel(g.reasons[0].label)}${g.reasoned ? ` ${pct(g.reasons[0].count, g.reasoned)} (${g.reasons[0].count})` : ""}` : "ยังไม่มีเหตุผล");
-        card.append(tag, name, when, why);
-        return card;
-      }));
     }
 
     pick(0);
