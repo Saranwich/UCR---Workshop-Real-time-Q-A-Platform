@@ -1475,6 +1475,54 @@ body:has(.bar-row) .partners {
   font-weight: 600;
 }
 
+/* Under each agent: a line per chosen place, with the reasons given for that place. */
+.place-reasons {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: clamp(14px, 1vw, 17px);
+  line-height: 1.4;
+}
+
+.place-reasons li {
+  display: grid;
+  grid-template-columns: minmax(7.5em, max-content) minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+}
+
+.place-reasons-name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.place-reasons-name::before {
+  content: "";
+  align-self: center;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.place-reasons-why {
+  color: var(--ink-2);
+}
+
+.place-reasons-why.none {
+  color: var(--ink-3);
+}
+
+.place-reasons-more {
+  color: var(--ink-3);
+}
+
 .agent-pct {
   color: var(--accent-ink);
   font-variant-numeric: tabular-nums;

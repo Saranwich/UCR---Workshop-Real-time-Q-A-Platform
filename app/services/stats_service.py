@@ -202,20 +202,24 @@ def build_agent_summary(conn: sqlite3.Connection, session_id: str, question_id: 
         for c in choices:
             places.setdefault(c["id"], c["label"])
         levels.append(SummaryLevel(question_id=q["id"], hazard=f"{known[0]} {known[1]}" if known else "", title=known[2] if known else q["text"]))
-        # Reasons count as the model's factors: each person once per factor, whatever wording or place it came from.
+        # Reasons count as the model's factors: each person once per factor, whatever wording it came from, and
+        # under the place the reason question was about (its trigger choice).
+        chosen_now = stats_repo.list_chosen_choice_ids(conn, session_id, q["id"])
         reasons: set[tuple[str, str]] = set()
+        by_place: set[tuple[str, str, str]] = set()  # (pid, place, factor)
         for f in session_repo.list_follow_ups(conn, q["id"]):
             if f["type"] == QUESTION_TYPE_FREE_TEXT or not f["show_if"]:
                 continue
             labels = {c["id"]: c["label"] for c in session_repo.list_choices_for_question(conn, f["id"])}
             for pid, (picked, typed) in stats_repo.list_answers(conn, session_id, f["id"]).items():
-                reasons.update((pid, FACTORS.get(cid, labels[cid])) for cid in picked if cid in labels)
-                if typed:
-                    reasons.add((pid, OTHER_REASON))
-        level_data.append((q["id"], stats_repo.list_chosen_choice_ids(conn, session_id, q["id"]), reasons))
+                factors = {FACTORS.get(cid, labels[cid]) for cid in picked if cid in labels} | ({OTHER_REASON} if typed else set())
+                reasons.update((pid, factor) for factor in factors)
+                for place in set(f["show_if"]) & chosen_now.get(pid, set()):
+                    by_place.update((pid, place, factor) for factor in factors)
+        level_data.append((q["id"], chosen_now, reasons, by_place))
 
     groups = [(n, a["id"], AGENT_TYPES.get(a["id"], a["label"])) for n, a in enumerate(agents, start=1)]
-    answered_anything = {pid for _qid, chosen, _r in level_data for pid in chosen}
+    answered_anything = {pid for _qid, chosen, _r, _p in level_data for pid in chosen}
     groups.append((None, None, NO_AGENT_LABEL))
     result = []
     for n, choice_id, label in groups:
@@ -223,11 +227,21 @@ def build_agent_summary(conn: sqlite3.Connection, session_id: str, question_id: 
         if not members:
             continue
         agent_levels, reason_counts, reasoned = [], Counter(), 0
-        for qid, chosen, reasons in level_data:
+        for qid, chosen, reasons, by_place in level_data:
             counts = Counter(cid for pid, picks in chosen.items() if pid in members for cid in picks)
             most = max(counts.values(), default=0)
-            agent_levels.append(AgentLevel(question_id=qid, answered_count=sum(1 for pid in chosen if pid in members),
-                                           counts=dict(counts), top=[cid for cid in places if most and counts.get(cid) == most]))
+            place_reasons: dict[str, Counter] = {}
+            place_people: dict[str, set[str]] = {}
+            for pid, place, factor in by_place:
+                if pid in members:
+                    place_reasons.setdefault(place, Counter())[factor] += 1
+                    place_people.setdefault(place, set()).add(pid)
+            agent_levels.append(AgentLevel(
+                question_id=qid, answered_count=sum(1 for pid in chosen if pid in members), counts=dict(counts),
+                top=[cid for cid in places if most and counts.get(cid) == most],
+                reasons={place: [AgentReason(label=f, count=k) for f, k in c.most_common()] for place, c in place_reasons.items()},
+                reasoned={place: len(people) for place, people in place_people.items()},
+            ))
             reason_counts.update(factor for pid, factor in reasons if pid in members)
             reasoned += len({pid for pid, _factor in reasons if pid in members})
         result.append(AgentSummary(
@@ -264,18 +278,25 @@ def build_combined_agent_summary(conn: sqlite3.Connection, session_ids: list[str
             m["people"] += g.people
             m["reasoned"] += g.reasoned
             for lv in g.levels:
-                acc = m["levels"].setdefault(lv.question_id, [0, Counter()])
+                acc = m["levels"].setdefault(lv.question_id, [0, Counter(), {}, Counter()])
                 acc[0] += lv.answered_count
                 acc[1].update(lv.counts)
+                for place, rs in lv.reasons.items():
+                    acc[2].setdefault(place, Counter()).update({r.label: r.count for r in rs})
+                acc[3].update(lv.reasoned)
             m["reasons"].update({r.label: r.count for r in g.reasons})
     agents = []
     for choice_id, m in sorted(merged.items(), key=lambda kv: (kv[1]["agent"] is None, kv[1]["agent"] or 0)):
         agent_levels = []
         for qid in levels:
-            answered, counts = m["levels"].get(qid, [0, Counter()])
+            answered, counts, place_reasons, reasoned = m["levels"].get(qid, [0, Counter(), {}, Counter()])
             most = max(counts.values(), default=0)
-            agent_levels.append(AgentLevel(question_id=qid, answered_count=answered, counts=dict(counts),
-                                           top=[cid for cid in places if most and counts.get(cid) == most]))
+            agent_levels.append(AgentLevel(
+                question_id=qid, answered_count=answered, counts=dict(counts),
+                top=[cid for cid in places if most and counts.get(cid) == most],
+                reasons={place: [AgentReason(label=f, count=k) for f, k in c.most_common()] for place, c in place_reasons.items()},
+                reasoned=dict(reasoned),
+            ))
         agents.append(AgentSummary(
             agent=m["agent"], choice_id=choice_id, label=m["label"], people=m["people"], levels=agent_levels,
             reasons=[AgentReason(label=label, count=k) for label, k in m["reasons"].most_common()], reasoned=m["reasoned"],

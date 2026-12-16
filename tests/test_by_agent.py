@@ -79,7 +79,13 @@ def test_agent_summary_lists_each_agent_with_levels_top_place_and_reasons(client
     agents = {g["agent"]: g for g in summary["agents"]}
     assert set(agents) == {1, 4}  # every agent with people, however small
     assert agents[1]["people"] == 2
-    assert agents[1]["levels"][0] == {"question_id": "t_heat1", "answered_count": 2, "counts": {"home": 1, "park": 1}, "top": ["home", "park"]}
+    level = agents[1]["levels"][0]
+    assert {k: level[k] for k in ("question_id", "answered_count", "counts", "top")} == {
+        "question_id": "t_heat1", "answered_count": 2, "counts": {"home": 1, "park": 1}, "top": ["home", "park"]}
+    # Each reason sits under the place it was given for.
+    assert level["reasons"] == {"home": [{"label": "สภาพภายในบ้าน (ร้อน / น้ำเข้า)", "count": 1}],
+                                "park": [{"label": "ความสบายของพื้นที่", "count": 1}]}
+    assert level["reasoned"] == {"home": 1, "park": 1}
     # Reasons come back as the model's factors, whatever the wording on the phone.
     assert {(r["label"], r["count"]) for r in agents[1]["reasons"]} == {("สภาพภายในบ้าน (ร้อน / น้ำเข้า)", 1), ("ความสบายของพื้นที่", 1)}
     assert agents[4]["levels"][0]["top"] == ["home"] and agents[4]["reasons"] == [{"label": "ภาระดูแลครอบครัว", "count": 1}]

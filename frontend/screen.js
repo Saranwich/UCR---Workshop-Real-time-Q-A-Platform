@@ -479,11 +479,7 @@
       head.append(el("span", "agent-card-chip", g.agent ? `Agent ${g.agent}` : "ไม่ระบุ"), el("span", "agent-cell-n", `${lv.answered_count} คน`));
       // Who this agent is, as the routine question put it; the shirts in the scene are this agent's colour.
       const who = el("p", "agent-cell-who", g.agent ? g.label : "ยังไม่ได้ตอบข้อกิจวัตร");
-      const top = el("p", "agent-cell-line");
-      const most = lv.top.length ? lv.counts[lv.top[0]] : 0;
-      top.append("เลือกมากสุด ", el("strong", "", lv.top.map((id) => placeName.get(id)).join(" / ") || "-"),
-        " ", el("strong", "agent-pct", `${lv.top.length > 1 ? "คนละ " : ""}${pct(most, lv.answered_count)}`));
-      cell.append(head, who, top, reasonShares(g, 2));
+      cell.append(head, who, placeReasons(data.places, lv, colour, placeName, 3));
       strip.appendChild(cell);
     }
     wrap.appendChild(strip);
@@ -573,20 +569,35 @@
     return `${total ? Math.round((100 * n) / total) : 0}%`;
   }
 
-  // The top reasons of an agent type on one line, each with the share of its people who gave it (stayers included).
-  function reasonShares(g, limit) {
-    const line = el("p", "agent-cell-line");
-    if (!g.reasons.length) {
-      line.textContent = "ยังไม่มีใครบอกเหตุผล";
-      return line;
+  // One line per place this agent type chose, most chosen first: the place and its share, then why the people
+  // there chose it (each reason's share of those who gave one), so every reason sits next to its own place.
+  function placeReasons(places, lv, colour, placeName, limit) {
+    const list = el("ol", "place-reasons");
+    const chosen = places.filter((p) => lv.counts[p.choice_id])
+      .sort((a, b) => lv.counts[b.choice_id] - lv.counts[a.choice_id]);
+    for (const p of chosen.slice(0, limit)) {
+      const id = p.choice_id;
+      const li = el("li", "");
+      const name = el("span", "place-reasons-name");
+      name.dataset.c = colour.get(id);
+      name.append(placeName.get(id), " ", el("strong", "agent-pct", pct(lv.counts[id], lv.answered_count)));
+      const why = el("span", "place-reasons-why");
+      const reasons = (lv.reasons || {})[id] || [];
+      const base = (lv.reasoned || {})[id] || 0;
+      if (reasons.length && base) {
+        reasons.slice(0, 2).forEach((r, i) => {
+          if (i) why.append(" · ");
+          why.append(shortLabel(r.label), " ", el("strong", "agent-pct", pct(r.count, base)));
+        });
+      } else {
+        why.textContent = "ไม่มีเหตุผล";
+        why.classList.add("none");
+      }
+      li.append(name, why);
+      list.appendChild(li);
     }
-    const base = g.reasoned || 0;  // 0 from a server without the count: show counts instead of shares
-    line.append(base ? `เหตุผล (${base} คน) ` : "เหตุผล ");
-    g.reasons.slice(0, limit).forEach((r, i) => {
-      if (i) line.append(" · ");
-      line.append(el("strong", "", shortLabel(r.label)), " ", el("strong", "agent-pct", base ? pct(r.count, base) : `${r.count} คน`));
-    });
-    return line;
+    if (chosen.length > limit) list.appendChild(el("li", "place-reasons-more", `และอีก ${chosen.length - limit} ที่`));
+    return list;
   }
 
   function reasonList(reasons, colour, placeName, title, empty, limit = REASONS_SHOWN, base = 0) {

@@ -81,11 +81,18 @@ class AgentLevel(BaseModel):
     answered_count: int  # people of this agent type who answered this level
     counts: dict[str, int]  # place choice id -> people
     top: list[str]  # most chosen place ids (ties included); empty when nobody answered
+    # Why they picked each place: place choice id -> its reasons, most given first, and how many of the people
+    # there gave any reason (the base for each reason's share).
+    reasons: dict[str, list["AgentReason"]] = {}
+    reasoned: dict[str, int] = {}
 
 
 class AgentReason(BaseModel):
     label: str  # the model's factor, or "อื่น ๆ" for a typed reason
     count: int
+
+
+AgentLevel.model_rebuild()
 
 
 class AgentSummary(BaseModel):
