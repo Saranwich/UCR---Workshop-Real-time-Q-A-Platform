@@ -1515,8 +1515,13 @@ body:has(.bar-row) .partners {
   color: var(--ink-2);
 }
 
-.place-reasons-why.none {
+.place-reasons-why .none {
   color: var(--ink-3);
+}
+
+.agent-share {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .place-reasons-more {

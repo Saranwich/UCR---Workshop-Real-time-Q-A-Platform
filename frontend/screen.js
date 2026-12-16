@@ -564,6 +564,13 @@
     return bar;
   }
 
+  // "60% (3)": a share of a whole and the head count behind it.
+  function share(n, total) {
+    const out = el("span", "agent-share");
+    out.append(el("strong", "agent-pct", pct(n, total)), ` (${n})`);
+    return out;
+  }
+
   // "60%": share of a whole, rounded; 0 when there is no whole.
   function pct(n, total) {
     return `${total ? Math.round((100 * n) / total) : 0}%`;
@@ -580,18 +587,21 @@
       const li = el("li", "");
       const name = el("span", "place-reasons-name");
       name.dataset.c = colour.get(id);
-      name.append(placeName.get(id), " ", el("strong", "agent-pct", pct(lv.counts[id], lv.answered_count)));
+      const here = lv.counts[id];
+      name.append(placeName.get(id), " ", share(here, lv.answered_count));
+      // Shares of everyone at this place, so "ไม่ใส่เหตุผล" (sent or skipped without one) is a share too.
       const why = el("span", "place-reasons-why");
       const reasons = (lv.reasons || {})[id] || [];
-      const base = (lv.reasoned || {})[id] || 0;
-      if (reasons.length && base) {
-        reasons.slice(0, 2).forEach((r, i) => {
-          if (i) why.append(" · ");
-          why.append(shortLabel(r.label), " ", el("strong", "agent-pct", pct(r.count, base)));
-        });
-      } else {
-        why.textContent = "ไม่มีเหตุผล";
-        why.classList.add("none");
+      const silent = here - ((lv.reasoned || {})[id] || 0);
+      reasons.slice(0, 2).forEach((r, i) => {
+        if (i) why.append(" · ");
+        why.append(shortLabel(r.label), " ", share(r.count, here));
+      });
+      if (silent > 0) {
+        if (reasons.length) why.append(" · ");
+        const none = el("span", "none", "ไม่ใส่เหตุผล ");
+        none.append(share(silent, here));
+        why.append(none);
       }
       li.append(name, why);
       list.appendChild(li);
@@ -611,7 +621,7 @@
     const list = el("ol", "");
     for (const r of reasons.slice(0, limit)) {
       const li = el("li", "");
-      li.append(el("span", "agent-reason-text", shortLabel(r.label)), el("strong", "", base ? pct(r.count, base) : `${r.count}`));
+      li.append(el("span", "agent-reason-text", shortLabel(r.label)), base ? share(r.count, base) : el("strong", "", `${r.count}`));
       list.appendChild(li);
     }
     box.appendChild(list);
@@ -921,7 +931,7 @@
         const when = el("span", "hazard-agent-when",
           left < 0 ? "ส่วนใหญ่อยู่บ้านทุกระดับ" : `ส่วนใหญ่ออกจากบ้านตั้งแต่ระดับ ${left + 1}`);
         const why = el("span", "hazard-agent-why", g.reasons.length
-          ? `เหตุผลอันดับ 1 ${shortLabel(g.reasons[0].label)}${g.reasoned ? ` ${pct(g.reasons[0].count, g.reasoned)}` : ""}` : "ยังไม่มีเหตุผล");
+          ? `เหตุผลอันดับ 1 ${shortLabel(g.reasons[0].label)}${g.reasoned ? ` ${pct(g.reasons[0].count, g.reasoned)} (${g.reasons[0].count})` : ""}` : "ยังไม่มีเหตุผล");
         card.append(tag, name, when, why);
         return card;
       }));

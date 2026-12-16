@@ -3,6 +3,25 @@
   const pathParts = window.location.pathname.split("/").filter(Boolean);
   const sessionId = decodeURIComponent(pathParts[pathParts.length - 1] || "");
   const storageKey = `ucr_pid_${sessionId}`;
+  // This script's version (?v= on its own tag). A phone left open keeps running the version it loaded, so on
+  // each new question it checks the page for a newer one and reloads (at most once a minute) to pick it up.
+  const MY_VERSION = (document.currentScript && new URL(document.currentScript.src).searchParams.get("v")) || "";
+  async function reloadIfUpdated() {
+    if (!MY_VERSION) return false;
+    try {
+      const html = await (await fetch(window.location.pathname, { cache: "no-store" })).text();
+      const found = html.match(/participant\.js\?v=([\w-]+)/);
+      const last = Number(sessionStorage.getItem("ucr_reloaded_at") || 0);
+      if (found && found[1] !== MY_VERSION && Date.now() - last > 60000) {
+        sessionStorage.setItem("ucr_reloaded_at", String(Date.now()));
+        window.location.reload();
+        return true;
+      }
+    } catch (err) {
+      console.warn("version check", err);
+    }
+    return false;
+  }
 
   const sessionTitle = document.getElementById("session-title");
   const connStatus = document.getElementById("conn-status");
@@ -467,6 +486,7 @@
         const questionChanged =
           !currentSession || currentSession.current_question_id !== nextState.current_question_id;
         if (questionChanged && participantId && nextState.status === "IN_PROGRESS") {
+          if (await reloadIfUpdated()) return;
           await syncState();
         } else {
           renderSession(nextState, currentMyResponse);
