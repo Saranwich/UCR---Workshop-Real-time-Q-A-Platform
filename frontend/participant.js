@@ -181,7 +181,7 @@
       && picked.every((cid) => myPreviousChoiceIds.includes(cid));
     if (stayed && q.id !== currentSession.current_question.id) {
       const hint = (q.text.match(/\s*(\([^)]*\))\s*$/) || ["", ""])[1];
-      return `ยังเลือก${previous}เหมือนเดิม เหตุผลที่ไม่เปลี่ยนคืออะไรคะ?${hint ? ` ${hint}` : ""}`;
+      return `ทำไมยังเลือกอยู่ที่เดิมคะ?${hint ? ` ${hint}` : ""}`;
     }
     return q.text.replace("{previous}", previous);
   }
