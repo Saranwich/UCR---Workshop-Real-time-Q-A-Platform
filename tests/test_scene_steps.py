@@ -175,7 +175,7 @@ def test_database_from_before_scene_steps_keeps_its_data(tmp_path: Path) -> None
         old.execute("INSERT INTO follow_up_triggers VALUES ('f', 'q', 'a')")
         old.execute("INSERT INTO sessions (id, question_set_id, title, status, current_question_id, updated_at) VALUES ('x', 's', 'X', 'IN_PROGRESS', 'q', 't')")
         old.execute("INSERT INTO session_locked_questions VALUES ('x', 'q', 't')")
-        old.execute("INSERT INTO participants VALUES ('p', 'x', 30, 't')")
+        old.execute("INSERT INTO participants (id, session_id, age, created_at) VALUES ('p', 'x', 30, 't')")
         old.execute("INSERT INTO responses (session_id, participant_id, question_id, updated_at) VALUES ('x', 'p', 'q', 't')")
         old.execute("INSERT INTO response_choices VALUES (1, 'q', 'a')")
 

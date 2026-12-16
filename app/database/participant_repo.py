@@ -3,15 +3,15 @@
 import sqlite3
 
 
-def create_participant(conn: sqlite3.Connection, participant_id: str, session_id: str, age: int, created_at: str) -> dict:
+def create_participant(conn: sqlite3.Connection, participant_id: str, session_id: str, age: int, created_at: str, nickname: str | None = None, avatar: str | None = None) -> dict:
     """Insert a new anonymous participant into a session and return the row."""
     with conn:
         conn.execute(
             """
-            INSERT INTO participants (id, session_id, age, created_at)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO participants (id, session_id, age, created_at, nickname, avatar)
+            VALUES (?, ?, ?, ?, ?, ?)
             """,
-            (participant_id, session_id, age, created_at),
+            (participant_id, session_id, age, created_at, nickname, avatar),
         )
     row = get_participant_in_session(conn, session_id, participant_id)
     assert row is not None
@@ -22,13 +22,36 @@ def get_participant_in_session(conn: sqlite3.Connection, session_id: str, partic
     """Fetch a participant only if they belong to the specified session."""
     row = conn.execute(
         """
-        SELECT id, session_id, age, created_at
+        SELECT id, session_id, age, created_at, nickname, avatar
         FROM participants
         WHERE id = ? AND session_id = ?
         """,
         (participant_id, session_id),
     ).fetchone()
     return dict(row) if row is not None else None
+
+
+def set_avatar(conn: sqlite3.Connection, session_id: str, participant_id: str, avatar: str) -> None:
+    with conn:
+        conn.execute("UPDATE participants SET avatar = ? WHERE id = ? AND session_id = ?", (avatar, participant_id, session_id))
+
+
+def get_routine_choice_id(conn: sqlite3.Connection, session_id: str, participant_id: str) -> str | None:
+    """The participant's answer to the daily-routine question (id ending in _q1_routine), which sets their agent type.
+    An answer with several choices (from when it was multi-select) gives its first."""
+    row = conn.execute(
+        r"""
+        SELECT rc.choice_id
+        FROM responses AS r
+        JOIN response_choices AS rc ON rc.response_id = r.id
+        JOIN choices AS c ON c.question_id = rc.question_id AND c.id = rc.choice_id
+        WHERE r.session_id = ? AND r.participant_id = ? AND r.question_id LIKE '%\_q1\_routine' ESCAPE '\'
+        ORDER BY c.order_index
+        LIMIT 1
+        """,
+        (session_id, participant_id),
+    ).fetchone()
+    return row[0] if row is not None else None
 
 
 def get_question(conn: sqlite3.Connection, question_id: str) -> dict | None:

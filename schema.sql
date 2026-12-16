@@ -80,6 +80,10 @@ CREATE TABLE IF NOT EXISTS participants (
     session_id TEXT NOT NULL,
     age INTEGER NOT NULL CHECK (age > 0 AND age < 120),
     created_at TEXT NOT NULL,
+    -- What the participant asked to be called; NULL for people who joined before it was asked.
+    nickname TEXT,
+    -- Which preset character the phone shows for this participant; NULL = picked from the id on the phone.
+    avatar TEXT,
     FOREIGN KEY (session_id) REFERENCES sessions(id)
 );
 

@@ -13,6 +13,7 @@ from app.schemas.participant import (
     JoinSessionRequest,
     ParticipantResponse,
     ParticipantStateResponse,
+    SetAvatarRequest,
     SubmitResponseRequest,
     SubmitResponseResult,
 )
@@ -42,7 +43,7 @@ def _handle_domain_error(exc: Exception) -> HTTPException:
 async def join_session_endpoint(session_id: str, payload: JoinSessionRequest, conn: sqlite3.Connection = Depends(get_db), ws_manager: ConnectionManager = Depends(get_ws_manager)) -> ParticipantResponse:
     """Register an anonymous participant in a workshop session."""
     try:
-        participant = participant_service.join_session(conn, session_id, payload.age)
+        participant = participant_service.join_session(conn, session_id, payload.age, payload.nickname, payload.avatar)
     except (SessionNotFoundError, ResponseNotAllowedError) as exc:
         raise _handle_domain_error(exc) from exc
     await stats_service.broadcast(ws_manager, conn, session_id)
@@ -58,6 +59,15 @@ def get_participant_state_endpoint(session_id: str, participant_id: str, conn: s
         raise _handle_domain_error(exc) from exc
 
 
+@router.put("/{session_id}/participants/{participant_id}/avatar", response_model=ParticipantResponse)
+def set_avatar_endpoint(session_id: str, participant_id: str, payload: SetAvatarRequest, conn: sqlite3.Connection = Depends(get_db)) -> ParticipantResponse:
+    """Change the participant's character before the session starts (only their own phone shows it, so nothing is broadcast)."""
+    try:
+        return participant_service.set_avatar(conn, session_id, participant_id, payload.avatar)
+    except (SessionNotFoundError, ParticipantNotFoundError, ResponseNotAllowedError) as exc:
+        raise _handle_domain_error(exc) from exc
+
+
 @router.put("/{session_id}/responses", response_model=SubmitResponseResult)
 async def submit_response_endpoint(session_id: str, payload: SubmitResponseRequest, conn: sqlite3.Connection = Depends(get_db), ws_manager: ConnectionManager = Depends(get_ws_manager)) -> SubmitResponseResult:
     """Submit, overwrite, or clear the participant's response for the current unlocked question."""
@@ -69,6 +79,7 @@ async def submit_response_endpoint(session_id: str, payload: SubmitResponseReque
             payload.question_id,
             payload.choice_ids,
             payload.answer_text,
+            skip=payload.skip,
         )
     except (SessionNotFoundError, ParticipantNotFoundError, ResponseNotAllowedError, InvalidResponsePayloadError) as exc:
         raise _handle_domain_error(exc) from exc

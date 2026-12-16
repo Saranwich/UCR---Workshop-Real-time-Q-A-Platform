@@ -122,6 +122,31 @@ def test_join_in_lobby_persists_participant(env: tuple[TestClient, Path]) -> Non
     assert row == (body["participant_id"], sid, 20)
 
 
+def test_join_stores_the_nickname_trimmed(env: tuple[TestClient, Path]) -> None:
+    client, db_path = env
+    sid = _create_session(client)
+
+    res = client.post(f"/api/sessions/{sid}/join", json={"age": 30, "nickname": "  ลุงชัย "})
+    assert res.status_code == 201
+    assert res.json()["nickname"] == "ลุงชัย"
+    conn = sqlite3.connect(db_path)
+    try:
+        row = conn.execute("SELECT nickname FROM participants WHERE id = ?", (res.json()["participant_id"],)).fetchone()
+    finally:
+        conn.close()
+    assert row == ("ลุงชัย",)
+
+
+def test_blank_nickname_is_stored_as_null(env: tuple[TestClient, Path]) -> None:
+    client, _ = env
+    sid = _create_session(client)
+
+    res = client.post(f"/api/sessions/{sid}/join", json={"age": 30, "nickname": "   "})
+    assert res.status_code == 201
+    assert res.json()["nickname"] is None
+    assert client.post(f"/api/sessions/{sid}/join", json={"age": 30, "nickname": "ก" * 31}).status_code == 422
+
+
 def test_latecomer_can_join_in_progress_session(env: tuple[TestClient, Path]) -> None:
     client, _ = env
     sid = _create_session(client)
@@ -210,7 +235,8 @@ def test_get_participant_state_enforces_anti_bias_isolation(env: tuple[TestClien
     body_b = res_b.json()
     assert body_b["my_response"] is None
     assert body_b["my_follow_up_responses"] == []  # only this participant's own follow-up answers
-    assert set(body_b.keys()) == {"participant", "session", "my_response", "my_follow_up_responses", "my_previous_choice_ids"}
+    assert set(body_b.keys()) == {"participant", "session", "my_response", "my_follow_up_responses", "my_previous_choice_ids",
+                                 "my_routine_choice_id", "my_prefill"}  # my_prefill: only their own earlier answer
 
 
 def test_get_participant_state_rejects_unknown_or_cross_session_participant(env: tuple[TestClient, Path]) -> None:
@@ -484,7 +510,7 @@ def test_submit_type_mismatch_returns_422(env: tuple[TestClient, Path]) -> None:
         json={"participant_id": p["participant_id"], "question_id": "q1", "answer_text": "not allowed"},
     ).status_code == 422
 
-    # q2 is multi_select: duplicate choices or non-empty text must fail with 422
+    # q2 is multi_select: duplicate choices must fail with 422; typed text is its "อื่น ๆ" and is accepted
     assert client.post(f"/api/sessions/{sid}/next", headers=HOST_HEADERS).status_code == 200
     assert client.put(
         f"/api/sessions/{sid}/responses",
@@ -492,8 +518,8 @@ def test_submit_type_mismatch_returns_422(env: tuple[TestClient, Path]) -> None:
     ).status_code == 422
     assert client.put(
         f"/api/sessions/{sid}/responses",
-        json={"participant_id": p["participant_id"], "question_id": "q2", "answer_text": "nope"},
-    ).status_code == 422
+        json={"participant_id": p["participant_id"], "question_id": "q2", "answer_text": "อื่น ๆ ที่พิมพ์เอง"},
+    ).status_code == 200
 
     # q3 is free_text: non-empty choice_ids must fail with 422
     assert client.post(f"/api/sessions/{sid}/next", headers=HOST_HEADERS).status_code == 200

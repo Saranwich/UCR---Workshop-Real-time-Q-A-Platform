@@ -10,16 +10,21 @@
   const joinSection = document.getElementById("join-section");
   const joinForm = document.getElementById("join-form");
   const ageInput = document.getElementById("age-input");
+  const nicknameInput = document.getElementById("nickname-input");
   const joinError = document.getElementById("join-error");
 
   const lobbySection = document.getElementById("lobby-section");
   const questionSection = document.getElementById("question-section");
   const endedSection = document.getElementById("ended-section");
+  let thanked = false;  // the thank-you moment plays once per page
   const waitSection = document.getElementById("wait-section");
   const sceneSection = document.getElementById("scene-section");
   const sceneTitle = document.getElementById("scene-title");
   const btnBack = document.getElementById("btn-back");
   const btnEdit = document.getElementById("btn-edit");
+  const waitTitle = document.getElementById("wait-title");
+  const waitNote = document.getElementById("wait-note");
+  const myAnswers = document.getElementById("my-answers");
 
   const qProgress = document.getElementById("q-progress");
   const qLockedBadge = document.getElementById("q-locked-badge");
@@ -27,7 +32,11 @@
   const qImg = document.getElementById("q-img");
   const choicesContainer = document.getElementById("choices-container");
   const textContainer = document.getElementById("text-container");
+  const textHint = document.getElementById("text-hint");
+  const qPrevious = document.getElementById("q-previous");
   const freeTextInput = document.getElementById("free-text-input");
+  const otherContainer = document.getElementById("other-container");
+  const otherInput = document.getElementById("other-input");  // typed "อื่น ๆ" under a tick-many question
   const answerForm = document.getElementById("answer-form");
   const btnSubmit = document.getElementById("btn-submit");
   const btnClear = document.getElementById("btn-clear");
@@ -41,10 +50,25 @@
   // Follow-ups: the current question plus the follow-ups this participant's answer reveals form one step.
   let followUpAnswers = new Map();  // follow-up question id -> my response
   let myPreviousChoiceIds = null;  // my answer to the previous level, for "why did you move?" follow-ups
+  let myPrefill = {};  // typed follow-up id -> what I typed for it at the previous level, offered again
   let stepQuestionId = null;  // main question the step position below belongs to
   let stepIndex = 0;  // position in steps(); -1 = finished, waiting for the host
   let ws = null;
   let reconnectTimer = null;
+
+  // Character on the phone (avatar.js, three.js). Only decoration: if it cannot load, nothing else changes.
+  const avatarPick = document.getElementById("avatar-pick");
+  const avatarPickName = document.getElementById("avatar-pick-name");
+  const meCard = document.getElementById("me-card");
+  const meName = document.getElementById("me-name");
+  const meType = document.getElementById("me-type");
+  const meChange = document.getElementById("me-change");
+  const ROUTINE_SUFFIX = "_q1_routine";
+  let avatarKit = null;  // the avatar.js module plus its view, once loaded
+  let joinAvatarIndex = Math.floor(Math.random() * 6);
+  let myAvatar = null;  // preset id saved on the server; null = picked from the participant id
+  let myNickname = null;
+  let myType = null;  // routine choice id = agent type
 
   function showOnly(section) {
     joinSection.hidden = section !== joinSection;
@@ -53,7 +77,81 @@
     waitSection.hidden = section !== waitSection;
     sceneSection.hidden = section !== sceneSection;
     endedSection.hidden = section !== endedSection;
+    refreshAvatar();
   }
+
+  function presetFor(id) {
+    let hash = 0;
+    for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+    return avatarKit.PRESETS[hash % avatarKit.PRESETS.length].id;
+  }
+
+  function refreshAvatar(celebrate = false) {
+    if (!avatarKit || !avatarPick || !meCard) return;  // no avatar, or an older page without its markup
+    const { view, PRESETS, AGENT_STYLE } = avatarKit;
+    const joining = !joinSection.hidden;
+    avatarPick.hidden = !joining;
+    meCard.hidden = joining || !participantId;
+    if (joining) {
+      const preset = PRESETS[joinAvatarIndex];
+      view.mount(document.getElementById("avatar-stage-join"));
+      view.setPreset(preset.id);
+      view.setType(null);
+      avatarPickName.textContent = preset.name;
+    } else if (participantId) {
+      const style = myType ? AGENT_STYLE[myType] : null;
+      view.mount(document.getElementById("avatar-stage-me"));
+      view.setPreset(myAvatar || presetFor(participantId));
+      view.setType(myType, celebrate);
+      meName.textContent = myNickname || "ตัวละครของเรา";
+      if (meChange) meChange.hidden = !currentSession || currentSession.status !== "LOBBY";  // fixed once it starts
+      if (style) {
+        const agent = document.createElement("strong");
+        agent.className = "me-agent";
+        agent.textContent = `Agent ${style.n}`;
+        meType.replaceChildren(agent, ` · ${style.label}`);
+      } else {
+        meType.textContent = "ตอบข้อ \"ตอนกลางวัน ปกติเราทำอะไร\" แล้วชุดจะเปลี่ยนสี";
+      }
+      meType.classList.toggle("has-type", Boolean(style));
+      meType.style.setProperty("--type-color", style ? style.color : "transparent");
+      if (celebrate && style) {
+        meType.classList.remove("pop");
+        void meType.offsetWidth;  // restart the animation
+        meType.classList.add("pop");
+      }
+    }
+  }
+
+  window.addEventListener("load", () => {
+    import("/assets/avatar.js?v=20261216c")
+      .then((m) => {
+        avatarKit = { PRESETS: m.PRESETS, AGENT_STYLE: m.AGENT_STYLE, view: m.createAvatar() };
+        refreshAvatar();
+      })
+      .catch((err) => console.warn("Avatar off:", err));
+  });
+
+  function stepJoinAvatar(delta) {
+    if (!avatarKit) return;
+    const n = avatarKit.PRESETS.length;
+    joinAvatarIndex = (joinAvatarIndex + delta + n) % n;
+    refreshAvatar();
+  }
+  document.getElementById("avatar-prev")?.addEventListener("click", () => stepJoinAvatar(-1));
+  document.getElementById("avatar-next")?.addEventListener("click", () => stepJoinAvatar(1));
+
+  meChange?.addEventListener("click", async () => {
+    if (!avatarKit || !participantId || !currentSession || currentSession.status !== "LOBBY") return;
+    const ids = avatarKit.PRESETS.map((p) => p.id);
+    const next = ids[(ids.indexOf(myAvatar || presetFor(participantId)) + 1) % ids.length];
+    myAvatar = next;
+    refreshAvatar();
+    await fetch(
+      `/api/sessions/${encodeURIComponent(sessionId)}/participants/${encodeURIComponent(participantId)}/avatar`,
+      { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ avatar: next }) }
+    ).catch(() => {});
+  });
 
   // Same rule as the server: my answer is different from my answer to the previous level.
   function changedSincePrevious(picked) {
@@ -90,8 +188,7 @@
     for (let i = from; i < list.length; i += 1) {
       if (!responseFor(list[i])) return i;
     }
-    const hasFollowUps = (currentSession.current_question.follow_ups || []).length > 0;
-    return hasFollowUps ? -1 : Math.min(from, list.length - 1);
+    return -1;
   }
 
   function showFeedback(text) {
@@ -111,6 +208,7 @@
     btnSubmit.disabled = locked;
     btnClear.disabled = locked;
     freeTextInput.disabled = locked;
+    otherInput.disabled = locked;
     for (const input of choicesContainer.querySelectorAll("input")) {
       input.disabled = locked;
     }
@@ -120,18 +218,92 @@
     if (stepQuestionId !== state.current_question.id) {
       stepQuestionId = state.current_question.id;
       // Back on a revealed question (the host jumped back): show my answer, read-only.
-      stepIndex = state.is_current_question_locked ? 0 : nextOpenStep(0);
+      stepIndex = nextOpenStep(0);
     }
+    // Closed: nothing left to do here, look at the big screen.
+    if (state.is_current_question_locked) stepIndex = -1;
     if (stepIndex === -1) {
+      renderWait(state);
       showOnly(waitSection);
-      btnEdit.disabled = state.is_current_question_locked;
       return;
     }
     const list = steps();
     stepIndex = Math.min(stepIndex, list.length - 1);
     showOnly(questionSection);
     renderQuestion(state, list[stepIndex], responseFor(list[stepIndex]));
+    updateSubmitLabel();
     btnBack.hidden = stepIndex === 0;
+  }
+
+  // After answering, or once the host closes the question: what I chose, and where to look next.
+  function renderWait(state) {
+    const locked = state.is_current_question_locked;
+    waitTitle.textContent = locked ? "ปิดรับคำตอบแล้ว" : "ส่งคำตอบแล้ว";
+    waitNote.textContent = locked ? "ดูสรุปที่จอใหญ่ได้เลย" : "รอเพื่อน ๆ ตอบให้ครบ แล้วดูสรุปที่จอใหญ่ด้วยกัน";
+    btnEdit.hidden = locked;
+    myAnswers.replaceChildren();
+    const answered = steps().map((q) => [q, responseFor(q)]).filter(([, r]) => r);
+    if (!answered.length) {
+      myAnswers.appendChild(Object.assign(document.createElement("p"), { className: "my-answers-none", textContent: "ข้อนี้คุณไม่ได้ตอบ" }));
+      return;
+    }
+    answered.forEach(([q, r], i) => {
+      const block = document.createElement("div");
+      block.className = "my-answer";
+      const cap = document.createElement("span");
+      cap.className = "my-answer-q";
+      cap.textContent = i === 0 ? "คุณเลือก" : questionText(q).replace(/\s*\([^)]*\)\s*$/, "");
+      block.appendChild(cap);
+      if (q.type === "free_text") {
+        const text = document.createElement("p");
+        text.className = "my-answer-text";
+        text.textContent = r.answer_text || "";
+        block.appendChild(text);
+      }
+      const typedOther = q.type === "multi_select" && r.answer_text ? `อื่น ๆ: ${r.answer_text}` : "";
+      for (const cid of r.choice_ids || []) {
+        const index = q.choices.findIndex((c) => c.id === cid);
+        if (index < 0) continue;
+        const row = document.createElement("div");
+        row.className = "my-answer-choice";
+        row.dataset.c = String(index + 1);  // same colour and number as on the question and the big screen
+        const num = document.createElement("span");
+        num.className = "choice-num";
+        num.textContent = String(index + 1);
+        const label = document.createElement("span");
+        label.textContent = q.choices[index].label;
+        row.append(num, label);
+        block.appendChild(row);
+      }
+      if (typedOther) {
+        const text = document.createElement("p");
+        text.className = "my-answer-text";
+        text.textContent = typedOther;
+        block.appendChild(text);
+      }
+      if (i > 0 && !(r.choice_ids || []).length && !r.answer_text) {
+        const text = document.createElement("p");
+        text.className = "my-answer-text";
+        text.textContent = "ข้าม";
+        block.appendChild(text);
+      }
+      myAnswers.appendChild(block);
+    });
+  }
+
+  // Under the place question of a later level: where I said I was at the level before (not picked for me).
+  function previousNote(q) {
+    if (q.id !== currentSession.current_question.id || !myPreviousChoiceIds || !myPreviousChoiceIds.length) return "";
+    const labels = myPreviousChoiceIds
+      .map((cid) => (q.choices || []).find((c) => c.id === cid))
+      .filter(Boolean)
+      .map((c) => c.label.replace(/\s*\([^)]*\)\s*$/, ""));
+    if (!labels.length) return "";
+    const typed = (q.follow_ups || [])
+      .filter((f) => f.type === "free_text" && f.show_if.some((cid) => myPreviousChoiceIds.includes(cid)))
+      .map((f) => myPrefill[f.id])
+      .find(Boolean);
+    return `ระดับก่อนคุณเลือก: ${labels.join(", ")}${typed ? ` (${typed})` : ""}`;
   }
 
   function renderQuestion(state, q, myResponse) {
@@ -139,6 +311,9 @@
       ? `ขั้นที่ ${state.current_question_index} / ${state.total_questions}`
       : `คำถามต่อจากข้อ ${state.current_question_index}`;
     qText.textContent = questionText(q);
+    const note = previousNote(q);
+    qPrevious.textContent = note;
+    qPrevious.hidden = !note;
 
     if (q.image_url) {
       qImg.src = q.image_url;
@@ -155,9 +330,14 @@
       showAnswerError("");
       choicesContainer.replaceChildren();
 
+      otherContainer.hidden = q.type !== "multi_select";
+      otherInput.value = q.type === "multi_select" && myResponse && myResponse.answer_text ? myResponse.answer_text : "";
       if (q.type === "free_text") {
         textContainer.hidden = false;
-        freeTextInput.value = myResponse && myResponse.answer_text ? myResponse.answer_text : "";
+        // Not answered yet at this level: what I typed at the level before is there to keep or change.
+        const offered = !myResponse && myPrefill[q.id] ? myPrefill[q.id] : "";
+        freeTextInput.value = myResponse && myResponse.answer_text ? myResponse.answer_text : offered;
+        textHint.hidden = !offered;
       } else {
         textContainer.hidden = true;
         const inputType = q.type === "single_choice" ? "radio" : "checkbox";
@@ -215,6 +395,10 @@
     if (state.status === "ENDED") {
       renderedQuestionId = null;
       showOnly(endedSection);
+      if (!thanked && window.Thanks) {
+        thanked = true;
+        window.Thanks.show({ title: "ขอบคุณครับ", sub: "ที่มาร่วมกิจกรรมด้วยกัน ดูสรุปที่จอใหญ่ได้เลย", stay: 6000 });
+      }
       return;
     }
     if (state.current_question && state.current_question.type === "scene") {
@@ -247,10 +431,14 @@
       return false;
     }
     const data = await res.json();
+    myAvatar = data.participant.avatar || null;
+    myNickname = data.participant.nickname || null;
+    myType = data.my_routine_choice_id || null;
     renderedQuestionId = null;
     stepQuestionId = null;
     followUpAnswers = new Map((data.my_follow_up_responses || []).map((r) => [r.question_id, r]));
     myPreviousChoiceIds = data.my_previous_choice_ids || null;
+    myPrefill = data.my_prefill || {};
     renderSession(data.session, data.my_response);
     return true;
   }
@@ -267,13 +455,9 @@
 
     const proto = window.location.protocol === "https:" ? "wss" : "ws";
     const url = `${proto}://${window.location.host}/ws/sessions/${encodeURIComponent(sessionId)}?role=participant`;
-    connStatus.textContent = "กำลังเชื่อมต่อ";
-    connStatus.classList.remove("live");
-
     ws = new WebSocket(url);
     ws.onopen = () => {
-      connStatus.textContent = "ออนไลน์";
-      connStatus.classList.add("live");
+      connStatus.hidden = true;  // connected: say nothing, only show when it drops
     };
     ws.onmessage = async (event) => {
       const msg = JSON.parse(event.data);
@@ -290,7 +474,7 @@
     };
     ws.onclose = () => {
       connStatus.textContent = "กำลังเชื่อมต่อใหม่";
-      connStatus.classList.remove("live");
+      connStatus.hidden = false;
       reconnectTimer = setTimeout(async () => {
         if (participantId) {
           const ok = await syncState();
@@ -306,11 +490,13 @@
     e.preventDefault();
     joinError.hidden = true;
     const age = Number.parseInt(ageInput.value, 10);
+    const nickname = nicknameInput.value.trim();
+    const avatar = avatarKit ? avatarKit.PRESETS[joinAvatarIndex].id : undefined;
 
     const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/join`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ age }),
+      body: JSON.stringify({ age, nickname, avatar }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -361,6 +547,10 @@
     } else {
       followUpAnswers.delete(q.id);
     }
+    if (q.id.endsWith(ROUTINE_SUFFIX)) {
+      myType = data.my_response && data.my_response.choice_ids.length ? data.my_response.choice_ids[0] : null;
+      refreshAvatar(true);
+    }
     showFeedback(feedbackText);
     if (data.my_response) {
       const next = nextOpenStep(stepIndex + 1);
@@ -385,12 +575,33 @@
     renderStep(currentSession);
   });
 
+  // A follow-up ("why?", "where?") can be skipped: sent with nothing filled in, the button says so.
+  function isEmptyFollowUp() {
+    if (!currentSession || !currentSession.current_question || stepIndex < 1) return false;
+    const q = shownQuestion();
+    if (!q || q.id === currentSession.current_question.id) return false;
+    if (q.type === "free_text") return !freeTextInput.value.trim();
+    return !choicesContainer.querySelector("input:checked") && !(q.type === "multi_select" && otherInput.value.trim());
+  }
+
+  function updateSubmitLabel() {
+    btnSubmit.textContent = isEmptyFollowUp() ? "ข้าม" : "ส่งคำตอบ";
+  }
+  for (const node of [choicesContainer, freeTextInput, otherInput]) {
+    node.addEventListener("input", updateSubmitLabel);
+    node.addEventListener("change", updateSubmitLabel);
+  }
+
   answerForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (!currentSession || !currentSession.current_question) {
       return;
     }
     const q = shownQuestion();
+    if (isEmptyFollowUp()) {
+      await sendResponse(q.type === "free_text" ? { answer_text: "", skip: true } : { choice_ids: [], skip: true }, "ข้ามแล้ว");
+      return;
+    }
     if (q.type === "free_text") {
       await sendResponse({ answer_text: freeTextInput.value }, "บันทึกคำตอบแล้ว");
       return;
@@ -398,7 +609,9 @@
     const selected = Array.from(choicesContainer.querySelectorAll("input:checked")).map(
       (el) => el.value
     );
-    await sendResponse({ choice_ids: selected }, selected.length ? "บันทึกคำตอบแล้ว" : "ล้างคำตอบแล้ว");
+    const other = q.type === "multi_select" ? otherInput.value.trim() : "";
+    const payload = other ? { choice_ids: selected, answer_text: other } : { choice_ids: selected };
+    await sendResponse(payload, selected.length || other ? "บันทึกคำตอบแล้ว" : "ล้างคำตอบแล้ว");
   });
 
   btnClear.addEventListener("click", async () => {
@@ -413,6 +626,7 @@
       for (const input of choicesContainer.querySelectorAll("input")) {
         input.checked = false;
       }
+      otherInput.value = "";
       await sendResponse({ choice_ids: [] }, "ล้างคำตอบแล้ว");
     }
   });

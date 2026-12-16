@@ -51,10 +51,18 @@ body {
   font-size: 15px;
 }
 
+#nickname-input,
 #age-input {
   font-size: 22px;
   min-height: 56px;
+}
+
+#age-input {
   font-variant-numeric: tabular-nums;
+}
+
+#nickname-input {
+  margin-bottom: 12px;
 }
 
 #join-form button,
@@ -242,4 +250,224 @@ textarea {
 
 .brandbar-compact img {
   height: 38px;
+}
+
+/* Character (avatar.js). */
+.avatar-stage {
+  position: relative;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+.avatar-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.avatar-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: 16px;
+}
+
+.avatar-pick-label {
+  align-self: flex-start;
+  font-size: 15px;
+}
+
+.avatar-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.avatar-stage-big {
+  width: 170px;
+  height: 200px;
+  border-radius: var(--r-card);
+  background: radial-gradient(circle at 50% 70%, var(--accent-soft), transparent 70%);
+}
+
+#join-form .avatar-nav {
+  width: 48px;
+  min-height: 48px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  font-size: 26px;
+  line-height: 1;
+}
+
+#join-form .avatar-nav:hover:not(:disabled) {
+  background: var(--surface-2);
+  border-color: var(--line-strong);
+}
+
+.avatar-pick-name {
+  font-size: 15px;
+  color: var(--ink-2);
+}
+
+.me-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 14px 10px 8px;
+}
+
+.avatar-stage-small {
+  flex: none;
+  width: 76px;
+  height: 92px;
+}
+
+.me-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.me-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.me-text strong {
+  overflow: hidden;
+  font-size: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.me-type {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.me-type.has-type {
+  padding: 4px 10px;
+  border-radius: 10px;
+  line-height: 1.35;
+  background: var(--type-color);
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.me-agent {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.me-type.pop {
+  animation: me-type-pop 0.6s ease-out;
+}
+
+@keyframes me-type-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+.me-change {
+  flex: none;
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .me-type.pop { animation: none; }
+}
+
+/* What I chose, shown while waiting for the big screen. */
+.my-answers {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 8px 0 16px;
+}
+
+.my-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.my-answer-q {
+  color: var(--ink-2);
+  font-size: 15px;
+}
+
+.my-answer-choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 12px 16px;
+  border: 2px solid var(--c, var(--accent));
+  border-radius: 12px;
+  background: var(--c-soft, var(--accent-soft));
+  color: var(--ink);
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.my-answer-text {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: 17px;
+}
+
+.my-answers-none {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+/* Typed "อื่น ๆ" under a tick-many question. */
+.other-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.other-field label {
+  color: var(--ink-2);
+  font-size: 16px;
+}
+
+.other-field input {
+  min-height: 52px;
+  font-size: 18px;
+}
+
+/* Later levels: where I said I was at the level before, and the place I typed then, offered again */
+.q-previous {
+  margin: -4px 0 12px;
+  padding: 8px 12px;
+  border-radius: var(--r-control);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 15px;
+}
+
+.text-hint {
+  margin: 6px 0 0;
+  color: var(--ink-3);
+  font-size: 14px;
 }

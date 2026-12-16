@@ -72,6 +72,12 @@ def migrate(conn: sqlite3.Connection) -> None:
             conn.execute("ALTER TABLE responses ADD COLUMN created_at TEXT;")
             conn.execute("ALTER TABLE responses ADD COLUMN first_choice_id TEXT;")
             conn.execute("ALTER TABLE responses ADD COLUMN edit_count INTEGER NOT NULL DEFAULT 0;")
+    if "nickname" not in _columns(conn, "participants"):
+        with conn:
+            conn.execute("ALTER TABLE participants ADD COLUMN nickname TEXT;")
+    if "avatar" not in _columns(conn, "participants"):
+        with conn:
+            conn.execute("ALTER TABLE participants ADD COLUMN avatar TEXT;")
     if "group_code" not in _columns(conn, "sessions"):
         with conn:
             conn.execute("ALTER TABLE sessions ADD COLUMN group_code TEXT CHECK (group_code IN ('lf', 'krt', 'agency'));")
