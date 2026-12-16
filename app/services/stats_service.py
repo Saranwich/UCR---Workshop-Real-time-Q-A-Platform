@@ -23,7 +23,7 @@ from app.schemas.realtime import (
     SessionStatsResponse,
     SessionSummaryResponse,
 )
-from app.services.export_service import AGENT_TYPES, FACTORS, LEVELS
+from app.services.export_service import AGENT_TYPES, LEVELS
 from app.services.participant_service import QUESTION_TYPE_FREE_TEXT, follow_up_applies
 from app.services.session_service import SessionNotFoundError
 
@@ -202,11 +202,13 @@ def build_agent_summary(conn: sqlite3.Connection, session_id: str, question_id: 
         for c in choices:
             places.setdefault(c["id"], c["label"])
         levels.append(SummaryLevel(question_id=q["id"], hazard=f"{known[0]} {known[1]}" if known else "", title=known[2] if known else q["text"]))
-        # Over the whole level the reasons count as the model's factors: each person once per factor, whatever wording
-        # it came from. Under each place (the trigger choice of the reason question) they are the choices people
-        # picked, in the movers' wording; a stayer's reworded choice has the same id, so it counts with it.
+        # Reasons are the choices people picked (the model's factors are for the export only), each person once per
+        # choice, in the movers' wording: a stayer's reworded choice has the same id, so it counts with it. Under each
+        # place they are the ones given for it (the trigger choice of the reason question).
         chosen_now = stats_repo.list_chosen_choice_ids(conn, session_id, q["id"])
-        reasons: set[tuple[str, str]] = set()
+        compare_with = q.get("compare_with_question_id")
+        before = stats_repo.list_chosen_choice_ids(conn, session_id, compare_with) if compare_with else {}
+        reasons: set[tuple[str, str]] = set()  # (pid, choice label)
         by_place: set[tuple[str, str, str]] = set()  # (pid, place, choice label)
         follow_ups = sorted(session_repo.list_follow_ups(conn, q["id"]), key=lambda f: bool(f.get("only_if_same")))
         wording: dict[tuple[str, str], str] = {}  # (place, choice id) -> label, the movers' wording first
@@ -218,11 +220,13 @@ def build_agent_summary(conn: sqlite3.Connection, session_id: str, question_id: 
                 for cid, label in labels.items():
                     wording.setdefault((place, cid), label)
             for pid, (picked, typed) in stats_repo.list_answers(conn, session_id, f["id"]).items():
-                factors = {FACTORS.get(cid, labels[cid]) for cid in picked if cid in labels} | ({OTHER_REASON} if typed else set())
-                reasons.update((pid, factor) for factor in factors)
-                for place in set(f["show_if"]) & chosen_now.get(pid, set()):
-                    said = {wording[(place, cid)] for cid in picked if cid in labels} | ({OTHER_REASON} if typed else set())
-                    by_place.update((pid, place, label) for label in said)
+                now = chosen_now.get(pid, set())
+                if not follow_up_applies(f, now, before.get(pid) if compare_with else None):
+                    continue  # given for a place they then left, or as a mover/stayer they turned out not to be
+                for place in set(f["show_if"]) & now:
+                    for said in {wording[(place, cid)] for cid in picked if cid in labels} | ({OTHER_REASON} if typed else set()):
+                        reasons.add((pid, said))
+                        by_place.add((pid, place, said))
         level_data.append((q["id"], chosen_now, reasons, by_place))
 
     groups = [(n, a["id"], AGENT_TYPES.get(a["id"], a["label"])) for n, a in enumerate(agents, start=1)]
@@ -239,9 +243,9 @@ def build_agent_summary(conn: sqlite3.Connection, session_id: str, question_id: 
             most = max(counts.values(), default=0)
             place_reasons: dict[str, Counter] = {}
             place_people: dict[str, set[str]] = {}
-            for pid, place, factor in by_place:
+            for pid, place, said in by_place:
                 if pid in members:
-                    place_reasons.setdefault(place, Counter())[factor] += 1
+                    place_reasons.setdefault(place, Counter())[said] += 1
                     place_people.setdefault(place, set()).add(pid)
             agent_levels.append(AgentLevel(
                 question_id=qid, answered_count=sum(1 for pid in chosen if pid in members), counts=dict(counts),
@@ -249,11 +253,11 @@ def build_agent_summary(conn: sqlite3.Connection, session_id: str, question_id: 
                 reasons={place: [AgentReason(label=f, count=k) for f, k in c.most_common()] for place, c in place_reasons.items()},
                 reasoned={place: len(people) for place, people in place_people.items()},
             ))
-            reason_counts.update(factor for pid, factor in reasons if pid in members)
-            reasoned += len({pid for pid, _factor in reasons if pid in members})
+            reason_counts.update(said for pid, said in reasons if pid in members)
+            reasoned += len({pid for pid, _said in reasons if pid in members})
         result.append(AgentSummary(
             agent=n, choice_id=choice_id, label=label, people=len(members), levels=agent_levels,
-            reasons=[AgentReason(label=factor, count=k) for factor, k in reason_counts.most_common()], reasoned=reasoned,
+            reasons=[AgentReason(label=said, count=k) for said, k in reason_counts.most_common()], reasoned=reasoned,
         ))
     return AgentSummaryResponse(
         session_id=session_id, title=session["title"],

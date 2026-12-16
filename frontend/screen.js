@@ -617,7 +617,7 @@
       box.appendChild(el("p", "agent-reasons-none", empty));
       return box;
     }
-    // The model's factors, most named first; "(ร้อน / น้ำเข้า)" and the like are left off on screen.
+    // The reason choices people picked, most named first; a trailing "(...)" is left off on screen.
     const list = el("ol", "");
     for (const r of reasons.slice(0, limit)) {
       const li = el("li", "");

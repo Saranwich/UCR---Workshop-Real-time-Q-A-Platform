@@ -88,7 +88,7 @@ class AgentLevel(BaseModel):
 
 
 class AgentReason(BaseModel):
-    label: str  # the model's factor (per place under a level: the choice picked), or "อื่น ๆ" for a typed reason
+    label: str  # the reason choice picked (movers' wording), or "อื่น ๆ" for a typed reason; factors are export-only
     count: int
 
 

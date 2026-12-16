@@ -86,9 +86,9 @@ def test_agent_summary_lists_each_agent_with_levels_top_place_and_reasons(client
     assert level["reasons"] == {"home": [{"label": "reason indoor", "count": 1}],
                                 "park": [{"label": "reason comfort", "count": 1}]}
     assert level["reasoned"] == {"home": 1, "park": 1}
-    # Reasons come back as the model's factors, whatever the wording on the phone.
-    assert {(r["label"], r["count"]) for r in agents[1]["reasons"]} == {("สภาพภายในบ้าน (ร้อน / น้ำเข้า)", 1), ("ความสบายของพื้นที่", 1)}
-    assert agents[4]["levels"][0]["top"] == ["home"] and agents[4]["reasons"] == [{"label": "ภาระดูแลครอบครัว", "count": 1}]
+    # Reasons come back as the choices people picked; the model's factors are for the export only.
+    assert {(r["label"], r["count"]) for r in agents[1]["reasons"]} == {("reason indoor", 1), ("reason comfort", 1)}
+    assert agents[4]["levels"][0]["top"] == ["home"] and agents[4]["reasons"] == [{"label": "reason care", "count": 1}]
 
     one = client.get(f"/api/sessions/{sid}/agent-summary?question=t_heat1").json()
     assert [lv["question_id"] for lv in one["levels"]] == ["t_heat1"]
@@ -102,7 +102,7 @@ def test_agent_summary_lists_each_agent_with_levels_top_place_and_reasons(client
     assert flood["levels"] == [] and all(g["levels"] == [] for g in flood["agents"])
 
 
-def test_several_reasons_and_a_typed_one_count_as_factors(client: TestClient) -> None:
+def test_several_reasons_and_a_typed_one_show_as_picked_and_export_as_factors(client: TestClient) -> None:
     sid = _session(client, "lf")
     (a,) = _join(client, sid, 1)
     _go(client, sid, "t_q1_routine")
@@ -116,8 +116,7 @@ def test_several_reasons_and_a_typed_one_count_as_factors(client: TestClient) ->
     client.post(f"/api/sessions/{sid}/lock", headers=HOST_HEADERS)
 
     reasons = client.get(f"/api/sessions/{sid}/agent-summary").json()["agents"][0]["reasons"]
-    assert {(r["label"], r["count"]) for r in reasons} == {
-        ("สภาพภายในบ้าน (ร้อน / น้ำเข้า)", 1), ("ระยะทางและร่มเงา (ลุยน้ำ)", 1), ("อื่น ๆ", 1)}
+    assert {(r["label"], r["count"]) for r in reasons} == {("reason indoor", 1), ("reason distance", 1), ("อื่น ๆ", 1)}
 
     _, rows = _rows(_export(client, sid), "responses.csv")
     heat1 = next(r for r in rows if r["title"] == "ร้อนแบบทุกวันนี้")
@@ -195,7 +194,7 @@ def test_combined_takes_the_sessions_as_one_room(client: TestClient) -> None:
     assert [lv["question_id"] for lv in both["levels"]] == ["t_heat1"]
     agents = {g["choice_id"]: g for g in both["agents"]}
     assert agents["out_work"]["people"] == 2 and agents["out_work"]["levels"][0]["counts"] == {"home": 1, "park": 1}
-    assert agents["out_work"]["reasons"] == [{"label": "ความสบายของพื้นที่", "count": 2}]
+    assert agents["out_work"]["reasons"] == [{"label": "reason comfort", "count": 2}]
     assert agents["carer"]["people"] == 1
     assert client.get("/api/combined/agent-summary", params={"sessions": f"{lf},{krt}", "hazard": "น้ำท่วม"}).json()["levels"] == []
 
@@ -318,5 +317,26 @@ def test_level_reasons_per_place_are_the_picked_choices_movers_and_stayers_toget
     # The same choice counts once per person whichever wording they saw, shown in the movers' wording.
     assert level["reasons"] == {"home": [{"label": "reason indoor", "count": 2}, {"label": "reason care", "count": 1}]}
     assert level["reasoned"] == {"home": 2}
-    # Over the whole level they are still the model's factors.
-    assert all(not r["label"].startswith(("reason", "still")) for r in agent["reasons"])
+    # Over the whole level too: picked choices in the movers' wording, never the stayers' or the model's factors.
+    assert agent["reasons"] == [{"label": "reason indoor", "count": 2}, {"label": "reason care", "count": 1}]
+
+
+def test_agent_reasons_leave_out_answers_that_no_longer_apply(client: TestClient) -> None:
+    sid = _session(client, "lf")
+    (a,) = _join(client, sid, 1)
+    _go(client, sid, "t_q1_routine")
+    _answer(client, sid, a, "t_q1_routine", "carer")
+    client.post(f"/api/sessions/{sid}/lock", headers=HOST_HEADERS)
+    _go(client, sid, "t_heat1")
+    _answer(client, sid, a, "t_heat1", "home")
+    client.post(f"/api/sessions/{sid}/lock", headers=HOST_HEADERS)
+    _go(client, sid, "t_heat2")
+    _answer(client, sid, a, "t_heat2", "park")
+    _answer(client, sid, a, "t_heat2_why_park", "comfort")
+    _answer(client, sid, a, "t_heat2", "home")  # back home: now a stayer
+    _answer(client, sid, a, "t_heat2_whystay_home", "care")
+    client.post(f"/api/sessions/{sid}/lock", headers=HOST_HEADERS)
+    (agent,) = [g for g in client.get(f"/api/sessions/{sid}/agent-summary?question=t_heat2").json()["agents"] if g["agent"]]
+    assert not agent["label"].startswith(("reason", "still"))  # the agent's own label, never a reason
+    assert agent["reasons"] == [{"label": "reason care", "count": 1}]
+    assert agent["levels"][0]["reasons"] == {"home": [{"label": "reason care", "count": 1}]}
