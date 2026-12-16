@@ -34,6 +34,25 @@ def list_responder_ids(conn: sqlite3.Connection, session_id: str, question_id: s
     return {row["participant_id"] for row in rows}
 
 
+def list_answers(conn: sqlite3.Connection, session_id: str, question_id: str) -> dict[str, tuple[set[str], str]]:
+    """Return each responding participant's (selected choice IDs, typed text) for a question."""
+    rows = conn.execute(
+        """
+        SELECT r.participant_id, r.answer_text, rc.choice_id
+        FROM responses AS r
+        LEFT JOIN response_choices AS rc ON rc.response_id = r.id
+        WHERE r.session_id = ? AND r.question_id = ?
+        """,
+        (session_id, question_id),
+    ).fetchall()
+    answers: dict[str, tuple[set[str], str]] = {}
+    for row in rows:
+        picked, _ = answers.setdefault(row["participant_id"], (set(), (row["answer_text"] or "").strip()))
+        if row["choice_id"] is not None:
+            picked.add(row["choice_id"])
+    return answers
+
+
 def list_chosen_choice_ids(conn: sqlite3.Connection, session_id: str, question_id: str) -> dict[str, set[str]]:
     """Return each responding participant's selected choice IDs for a question."""
     rows = conn.execute(

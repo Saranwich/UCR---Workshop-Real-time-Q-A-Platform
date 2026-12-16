@@ -38,8 +38,8 @@ def screen_page(session_id: str) -> FileResponse:
 
 @router.get("/combined", include_in_schema=False)
 def combined_page() -> FileResponse:
-    """Serve the combined summary page; it reads ?sessions=<id>,<id> and loads each session's summary."""
-    return FileResponse(FRONTEND_DIR / "combined.html")
+    """Serve the combined summary: the big screen's end-of-session recap for ?sessions=<id>,<id> taken as one room."""
+    return FileResponse(FRONTEND_DIR / "screen.html")
 
 
 @router.get("/api/sessions/{session_id}/qr.svg")

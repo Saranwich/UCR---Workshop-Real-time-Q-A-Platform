@@ -1,9 +1,29 @@
 """Service layer for assembling real-time session statistics from SQLite."""
 
+from collections import Counter
+import hashlib
 import sqlite3
 
 from app.database import participant_repo, session_repo, stats_repo
-from app.schemas.realtime import ChoiceCount, FollowUpStats, QuestionResults, QuestionSummary, SessionStatsResponse, SessionSummaryResponse
+from app.schemas.realtime import (
+    AgentLevel,
+    AgentReason,
+    AgentResults,
+    AgentSummary,
+    AgentSummaryResponse,
+    LobbyPerson,
+    SummaryLevel,
+    SummaryPlace,
+    WalkPerson,
+    WalkResponse,
+    ChoiceCount,
+    FollowUpStats,
+    QuestionResults,
+    QuestionSummary,
+    SessionStatsResponse,
+    SessionSummaryResponse,
+)
+from app.services.export_service import AGENT_TYPES, FACTORS, LEVELS
 from app.services.participant_service import QUESTION_TYPE_FREE_TEXT, follow_up_applies
 from app.services.session_service import SessionNotFoundError
 
@@ -85,7 +105,49 @@ def build_session_stats(conn: sqlite3.Connection, session_id: str) -> SessionSta
         revealed=participant_repo.is_question_locked(conn, session_id, current_q_id),
         changed_count=changed_count,
         compared_count=compared_count,
+        by_agent=_by_agent(conn, session_id, question),
+        live=_after_routine(conn, question),
     )
+
+
+ROUTINE_SUFFIX = "_q1_routine"
+OTHER_REASON = "อื่น ๆ"  # a typed reason next to the ticks
+NO_AGENT_LABEL = "ยังไม่ได้ตอบข้อ ตอนกลางวันทำอะไร"
+
+
+def _after_routine(conn: sqlite3.Connection, question: dict) -> bool:
+    """A choice question asked after the daily-routine question (a place at some hazard level)."""
+    if question["type"] in (QUESTION_TYPE_FREE_TEXT, "scene"):
+        return False
+    steps = session_repo.list_questions_for_set(conn, question["question_set_id"])
+    routine = next((q for q in steps if q["id"].endswith(ROUTINE_SUFFIX)), None)
+    return routine is not None and question["order_index"] > routine["order_index"]
+
+
+def _by_agent(conn: sqlite3.Connection, session_id: str, question: dict) -> list[AgentResults]:
+    """Answers to a choice question asked after the daily-routine question, split by each person's routine answer
+    (their agent type). Groups nobody in are left out."""
+    if question["type"] == QUESTION_TYPE_FREE_TEXT or question["type"] == "scene":
+        return []
+    steps = session_repo.list_questions_for_set(conn, question["question_set_id"])
+    routine = next((q for q in steps if q["id"].endswith(ROUTINE_SUFFIX)), None)
+    if routine is None or question["order_index"] <= routine["order_index"]:
+        return []
+
+    agents, agent_of = _agent_of(conn, session_id, routine)  # agents in order: Agent 1, 2, ...
+    choices = session_repo.list_choices_for_question(conn, question["id"])
+    chosen = stats_repo.list_chosen_choice_ids(conn, session_id, question["id"])
+
+    def group(agent: int | None, choice_id: str | None, label: str) -> AgentResults | None:
+        people = [picked for pid, picked in chosen.items() if agent_of.get(pid) == choice_id]
+        if not people:
+            return None
+        counts = [ChoiceCount(choice_id=c["id"], label=c["label"], count=sum(c["id"] in p for p in people)) for c in choices]
+        return AgentResults(agent=agent, choice_id=choice_id, label=label, answered_count=len(people), choice_counts=counts)
+
+    groups = [group(n, a["id"], AGENT_TYPES.get(a["id"], a["label"])) for n, a in enumerate(agents, start=1)]
+    groups.append(group(None, None, NO_AGENT_LABEL))
+    return [g for g in groups if g is not None]
 
 
 def _changed_counts(conn: sqlite3.Connection, session_id: str, question: dict) -> tuple[int | None, int | None]:
@@ -97,6 +159,137 @@ def _changed_counts(conn: sqlite3.Connection, session_id: str, question: dict) -
     before = stats_repo.list_chosen_choice_ids(conn, session_id, compare_with)
     both = now.keys() & before.keys()
     return sum(1 for pid in both if now[pid] != before[pid]), len(both)
+
+
+def _agent_of(conn: sqlite3.Connection, session_id: str, routine: dict) -> tuple[list[dict], dict[str, str]]:
+    """(routine choices in order, participant id -> their routine choice); several picks give the first."""
+    agents = session_repo.list_choices_for_question(conn, routine["id"])
+    rank = {c["id"]: i for i, c in enumerate(agents)}
+    chosen = stats_repo.list_chosen_choice_ids(conn, session_id, routine["id"])
+    return agents, {pid: min(picked, key=lambda cid: rank.get(cid, len(rank))) for pid, picked in chosen.items() if picked}
+
+
+def build_agent_summary(conn: sqlite3.Connection, session_id: str, question_id: str | None = None,
+                        hazard: str | None = None) -> AgentSummaryResponse:
+    """For each agent type: where its people chose to be at each locked level after the routine question, the most
+    chosen place, and the reasons they gave. Every group is shown, however small (asked for by the workshop team).
+    With a hazard ("ความร้อน" or "น้ำท่วม") only that hazard's levels count, for the end-of-session recap per hazard."""
+    session = session_repo.get_session(conn, session_id)
+    if session is None:
+        raise SessionNotFoundError(f"Session '{session_id}' not found")
+    steps = session_repo.list_questions_for_set(conn, session["question_set_id"])
+    routine = next((q for q in steps if q["id"].endswith(ROUTINE_SUFFIX)), None)
+    empty = AgentSummaryResponse(session_id=session_id, title=session["title"], places=[], levels=[], agents=[])
+    if routine is None:
+        return empty
+    locked = set(session_repo.list_locked_question_ids(conn, session_id))
+    # Locked levels, and the one the room is answering now when it is asked for (the big screen shows it live).
+    live = question_id if question_id is not None and question_id == session["current_question_id"] else None
+    level_qs = [q for q in steps if q["order_index"] > routine["order_index"] and (q["id"] in locked or q["id"] == live)
+                and q["type"] not in (QUESTION_TYPE_FREE_TEXT, "scene") and question_id in (None, q["id"])]
+    agents, agent_of = _agent_of(conn, session_id, routine)
+
+    places: dict[str, str] = {}
+    levels: list[SummaryLevel] = []
+    level_data = []  # (question id, choices, pid -> picks, reasons [(pid, place id, label)])
+    meta = {suffix: (name, level, title) for suffix, name, level, _scene, title, _c in LEVELS}
+    for q in level_qs:
+        known = next((m for suffix, m in meta.items() if q["id"].endswith("_" + suffix)), None)
+        if hazard is not None and (known is None or known[0] != hazard):
+            continue
+        choices = session_repo.list_choices_for_question(conn, q["id"])
+        for c in choices:
+            places.setdefault(c["id"], c["label"])
+        levels.append(SummaryLevel(question_id=q["id"], hazard=f"{known[0]} {known[1]}" if known else "", title=known[2] if known else q["text"]))
+        # Reasons count as the model's factors: each person once per factor, whatever wording or place it came from.
+        reasons: set[tuple[str, str]] = set()
+        for f in session_repo.list_follow_ups(conn, q["id"]):
+            if f["type"] == QUESTION_TYPE_FREE_TEXT or not f["show_if"]:
+                continue
+            labels = {c["id"]: c["label"] for c in session_repo.list_choices_for_question(conn, f["id"])}
+            for pid, (picked, typed) in stats_repo.list_answers(conn, session_id, f["id"]).items():
+                reasons.update((pid, FACTORS.get(cid, labels[cid])) for cid in picked if cid in labels)
+                if typed:
+                    reasons.add((pid, OTHER_REASON))
+        level_data.append((q["id"], stats_repo.list_chosen_choice_ids(conn, session_id, q["id"]), reasons))
+
+    groups = [(n, a["id"], AGENT_TYPES.get(a["id"], a["label"])) for n, a in enumerate(agents, start=1)]
+    answered_anything = {pid for _qid, chosen, _r in level_data for pid in chosen}
+    groups.append((None, None, NO_AGENT_LABEL))
+    result = []
+    for n, choice_id, label in groups:
+        members = {pid for pid, a in agent_of.items() if a == choice_id} if choice_id else answered_anything - agent_of.keys()
+        if not members:
+            continue
+        agent_levels, reason_counts = [], Counter()
+        for qid, chosen, reasons in level_data:
+            counts = Counter(cid for pid, picks in chosen.items() if pid in members for cid in picks)
+            most = max(counts.values(), default=0)
+            agent_levels.append(AgentLevel(question_id=qid, answered_count=sum(1 for pid in chosen if pid in members),
+                                           counts=dict(counts), top=[cid for cid in places if most and counts.get(cid) == most]))
+            reason_counts.update(factor for pid, factor in reasons if pid in members)
+        result.append(AgentSummary(
+            agent=n, choice_id=choice_id, label=label, people=len(members), levels=agent_levels,
+            reasons=[AgentReason(label=factor, count=k) for factor, k in reason_counts.most_common()],
+        ))
+    return AgentSummaryResponse(
+        session_id=session_id, title=session["title"],
+        places=[SummaryPlace(choice_id=cid, label=lab) for cid, lab in places.items()], levels=levels, agents=result,
+    )
+
+
+def build_combined_agent_summary(conn: sqlite3.Connection, session_ids: list[str], hazard: str | None = None) -> AgentSummaryResponse:
+    """Several sessions (one per community) as one room: build_agent_summary for each, added up per agent type.
+    A level counts once any of the sessions has locked it."""
+    parts = [build_agent_summary(conn, sid, None, hazard) for sid in session_ids]
+    places: dict[str, str] = {}
+    levels: dict[str, SummaryLevel] = {}
+    for part in parts:
+        for pl in part.places:
+            places.setdefault(pl.choice_id, pl.label)
+        for lv in part.levels:
+            levels.setdefault(lv.question_id, lv)
+    if levels:
+        marks = ",".join("?" * len(levels))
+        order = dict(conn.execute(f"SELECT id, order_index FROM questions WHERE id IN ({marks})", list(levels)).fetchall())
+        levels = dict(sorted(levels.items(), key=lambda kv: order.get(kv[0], 0)))
+
+    merged: dict[str | None, dict] = {}
+    for part in parts:
+        for g in part.agents:
+            m = merged.setdefault(g.choice_id, {"agent": g.agent, "label": g.label, "people": 0, "levels": {}, "reasons": Counter()})
+            m["people"] += g.people
+            for lv in g.levels:
+                acc = m["levels"].setdefault(lv.question_id, [0, Counter()])
+                acc[0] += lv.answered_count
+                acc[1].update(lv.counts)
+            m["reasons"].update({r.label: r.count for r in g.reasons})
+    agents = []
+    for choice_id, m in sorted(merged.items(), key=lambda kv: (kv[1]["agent"] is None, kv[1]["agent"] or 0)):
+        agent_levels = []
+        for qid in levels:
+            answered, counts = m["levels"].get(qid, [0, Counter()])
+            most = max(counts.values(), default=0)
+            agent_levels.append(AgentLevel(question_id=qid, answered_count=answered, counts=dict(counts),
+                                           top=[cid for cid in places if most and counts.get(cid) == most]))
+        agents.append(AgentSummary(
+            agent=m["agent"], choice_id=choice_id, label=m["label"], people=m["people"], levels=agent_levels,
+            reasons=[AgentReason(label=label, count=k) for label, k in m["reasons"].most_common()],
+        ))
+    return AgentSummaryResponse(
+        session_id=",".join(session_ids), title="สรุปรวม",
+        places=[SummaryPlace(choice_id=cid, label=lab) for cid, lab in places.items()], levels=list(levels.values()), agents=agents,
+    )
+
+
+def build_combined_walk(conn: sqlite3.Connection, session_ids: list[str], question_id: str) -> WalkResponse:
+    """Several sessions as one room on the map: everyone from each session's walk for this question."""
+    parts = [build_walk(conn, sid, question_id) for sid in session_ids]
+    shown = [w for w in parts if w.places]
+    if not shown:
+        return WalkResponse(question_id=question_id, places=[], people=[])
+    return WalkResponse(question_id=question_id, first_level=shown[0].first_level, places=shown[0].places,
+                        people=[person for w in shown for person in w.people])
 
 
 def _screen_follow_ups(follow_ups: list[FollowUpStats]) -> list[FollowUpStats]:
@@ -113,9 +306,13 @@ async def broadcast(ws_manager, conn: sqlite3.Connection, session_id: str) -> No
 
 
 def for_screen(stats: SessionStatsResponse) -> SessionStatsResponse:
-    """Big-screen copy of the host stats: counts only until the question is locked, small follow-ups hidden."""
-    if not stats.revealed:
-        return stats.model_copy(update={"results": None, "follow_ups": [], "changed_count": None, "compared_count": None})
+    """Big-screen copy of the host stats: counts only until the question is locked, small follow-ups hidden.
+    A place question after the daily-routine question (one split by agent) is shown live while people answer: the
+    room watches everyone's character walk to their place (asked for by the workshop team)."""
+    if not stats.revealed and not stats.live:
+        return stats.model_copy(update={"results": None, "follow_ups": [], "changed_count": None, "compared_count": None,
+                                        "by_agent": []})
+    # Every agent group is shown with its numbers, however small (asked for by the workshop team).
     return stats.model_copy(update={"follow_ups": _screen_follow_ups(stats.follow_ups)})
 
 
@@ -138,6 +335,7 @@ def build_summary(conn: sqlite3.Connection, session_id: str) -> SessionSummaryRe
             answered_count=answered_count,
             results=results,
             follow_ups=_screen_follow_ups(follow_ups),
+            by_agent=_by_agent(conn, session_id, question),
         ))
     return SessionSummaryResponse(session_id=session_id, title=session["title"], questions=questions)
 
@@ -156,3 +354,103 @@ def _question_results(conn: sqlite3.Connection, session_id: str, question: dict)
         choice_counts=choice_counts,
         free_text_answers=free_text_answers,
     )
+
+
+AVATAR_PRESETS = ("short", "bun", "long", "cap", "hat", "glasses")  # same order as PRESETS in frontend/avatar.js
+
+
+def _default_avatar(participant_id: str) -> str:
+    """The preset a phone shows when its owner did not pick one (presetFor in participant.js)."""
+    h = 0
+    for ch in participant_id:
+        h = (h * 31 + ord(ch)) & 0xFFFFFFFF
+    return AVATAR_PRESETS[h % len(AVATAR_PRESETS)]
+
+
+def _person_key(session_id: str, participant_id: str) -> str:
+    return hashlib.sha256(f"{session_id}:{participant_id}".encode()).hexdigest()[:12]
+
+
+def list_lobby(conn: sqlite3.Connection, session_id: str) -> list[LobbyPerson]:
+    """Everyone who has joined, in join order, with the character and name the big screen shows while waiting."""
+    if session_repo.get_session(conn, session_id) is None:
+        raise SessionNotFoundError(f"Session '{session_id}' not found")
+    rows = conn.execute(
+        "SELECT id, nickname, avatar FROM participants WHERE session_id = ? ORDER BY created_at, rowid", (session_id,)
+    ).fetchall()
+    return [LobbyPerson(key=_person_key(session_id, row["id"]), nickname=row["nickname"] or "",
+                        avatar=row["avatar"] or _default_avatar(row["id"])) for row in rows]
+
+
+def build_walk(conn: sqlite3.Connection, session_id: str, question_id: str) -> WalkResponse:
+    """Everyone on a place question's map: where they were before, where they are now, and why they moved.
+    The big screen walks their characters across a little map, live while the room answers. After a hazard's first
+    level, those who answered the level before but not this one yet stand where they were (answered=False), so the
+    characters stay on the map from level to level. Those who picked a place but have not finished the reason
+    questions it brings up are pending. Empty for a question that is neither locked nor the current one."""
+    session = session_repo.get_session(conn, session_id)
+    if session is None:
+        raise SessionNotFoundError(f"Session '{session_id}' not found")
+    steps = session_repo.list_questions_for_set(conn, session["question_set_id"])
+    q = next((s for s in steps if s["id"] == question_id), None)
+    empty = WalkResponse(question_id=question_id, places=[], people=[])
+    locked = question_id in set(session_repo.list_locked_question_ids(conn, session_id))
+    shown = question_id == session["current_question_id"] or locked
+    if q is None or q["type"] in (QUESTION_TYPE_FREE_TEXT, "scene") or not shown:
+        return empty
+    choices = session_repo.list_choices_for_question(conn, q["id"])
+    if not choices:
+        return empty
+    rank = {c["id"]: i for i, c in enumerate(choices)}
+    first = lambda picked: min(picked, key=lambda cid: rank.get(cid, len(rank)))  # noqa: E731
+    picks = {pid: p for pid, p in stats_repo.list_chosen_choice_ids(conn, session_id, q["id"]).items() if p}
+    now = {pid: first(p) for pid, p in picks.items()}
+    before_picks: dict[str, set[str]] = {}
+    if q.get("compare_with_question_id"):
+        before_picks = {pid: p for pid, p in stats_repo.list_chosen_choice_ids(conn, session_id, q["compare_with_question_id"]).items() if p}
+    before = {pid: first(p) for pid, p in before_picks.items()}
+
+    # Not done yet: a follow-up their answer brings up (as on their phone) is still unanswered. Only while the
+    # question is open: once it is closed, whoever skipped a reason simply has none.
+    follow_ups = session_repo.list_follow_ups(conn, q["id"])
+    answered_follow_ups = {f["id"]: stats_repo.list_answers(conn, session_id, f["id"]) for f in follow_ups}
+    pending = set() if locked or session["status"] == "ENDED" else {
+        pid for pid, picked in picks.items()
+        if any(follow_up_applies(f, picked, before_picks.get(pid) if q.get("compare_with_question_id") else None)
+               and pid not in answered_follow_ups[f["id"]] for f in follow_ups)
+    }
+
+    # Why they are there: the reason follow-up shown for their place, every reason ticked (in order) then the typed one.
+    why: dict[str, list[str]] = {}
+    for f in follow_ups:
+        if f["type"] == QUESTION_TYPE_FREE_TEXT or not f["show_if"]:
+            continue
+        labels = session_repo.list_choices_for_question(conn, f["id"])
+        for pid, (picked, typed) in answered_follow_ups[f["id"]].items():
+            if pid in why or now.get(pid) not in f["show_if"]:
+                continue
+            given = [c["label"] for c in labels if c["id"] in picked] + ([typed] if typed else [])
+            if given:
+                why[pid] = given
+
+    routine = next((s for s in steps if s["id"].endswith(ROUTINE_SUFFIX)), None)
+    agent_of = _agent_of(conn, session_id, routine)[1] if routine else {}
+    rows = conn.execute(
+        "SELECT id, nickname, avatar FROM participants WHERE session_id = ? ORDER BY created_at, rowid", (session_id,)
+    ).fetchall()
+    people = []
+    for row in rows:
+        pid = row["id"]
+        if pid not in now and pid not in before:
+            continue
+        start = before.get(pid, choices[0]["id"])
+        end = now.get(pid, start)  # not answered yet: where they were
+        moved = start != end
+        people.append(WalkPerson(
+            key=_person_key(session_id, pid),
+            nickname=row["nickname"] or "", avatar=row["avatar"] or _default_avatar(pid), agent=agent_of.get(pid),
+            from_place=start, to_place=end, reason=why[pid][0] if pid in why else None, reasons=why.get(pid, []),
+            answered=pid in now, pending=pid in pending,
+        ))
+    return WalkResponse(question_id=question_id, first_level=not q.get("compare_with_question_id"),
+                        places=[SummaryPlace(choice_id=c["id"], label=c["label"]) for c in choices], people=people)

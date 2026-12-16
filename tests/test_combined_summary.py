@@ -1,4 +1,4 @@
-"""Combined summary page (#17): served publicly; it is built from each session's /summary."""
+"""Combined summary page (#17): served publicly; the big screen's end recap with the sessions taken as one room."""
 
 from pathlib import Path
 
@@ -12,5 +12,4 @@ def test_combined_page_is_served(tmp_path: Path) -> None:
     with TestClient(create_app(Settings(db_path=tmp_path / "w.db", static_dir=tmp_path, host_pin="pin"))) as client:
         res = client.get("/combined?sessions=a,b")
         assert res.status_code == 200
-        assert "สรุปรวมทุกกลุ่ม" in res.text and "/assets/combined.js" in res.text
-        assert client.get("/assets/results.js").status_code == 200
+        assert "/assets/screen.js" in res.text  # screen.js reads ?sessions= and shows the recap of them together

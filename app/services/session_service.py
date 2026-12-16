@@ -213,6 +213,13 @@ def list_steps(conn: sqlite3.Connection, session_id: str) -> list[StepResponse]:
     ]
 
 
+def list_scene_urls(conn: sqlite3.Connection, session_id: str) -> list[str]:
+    """Every scene link of the session's lineup, in order and without repeats, so the big screen can load them ahead."""
+    session = _require_session(conn, session_id)
+    urls = (scene_url_for(q, session["group_code"]) for q in session_repo.list_questions_for_set(conn, session["question_set_id"]))
+    return list(dict.fromkeys(url for url in urls if url))
+
+
 def _check_scene_url(url: str) -> str:
     """A scene link is a page on this server ("/static/...") or an http(s) address; nothing else goes in the iframe."""
     url = url.strip()

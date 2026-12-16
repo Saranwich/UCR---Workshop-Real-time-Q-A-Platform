@@ -9,7 +9,7 @@ from app.apis.ws import get_ws_manager
 from app.config import Settings
 from app.database.db import get_db
 from app.realtime.manager import ALL_ROLES, ConnectionManager, EVENT_SESSION_UPDATED
-from app.schemas.realtime import SessionSummaryResponse
+from app.schemas.realtime import AgentSummaryResponse, LobbyPerson, SessionSummaryResponse, WalkResponse
 from app.schemas.session import AddSceneRequest, CreateSessionRequest, JumpRequest, ReorderStepsRequest, SessionStateResponse, StepResponse
 from app.services import session_service, stats_service
 from app.services.session_service import (
@@ -78,6 +78,46 @@ def get_summary_endpoint(session_id: str, conn: sqlite3.Connection = Depends(get
     """Results of every locked question (public, same rules as the big screen) for the end-of-session recap."""
     try:
         return stats_service.build_summary(conn, session_id)
+    except SessionNotFoundError as exc:
+        raise _handle_domain_error(exc) from exc
+
+
+@router.get("/{session_id}/agent-summary", response_model=AgentSummaryResponse)
+def get_agent_summary_endpoint(session_id: str, question: str | None = None, hazard: str | None = None,
+                               conn: sqlite3.Connection = Depends(get_db)) -> AgentSummaryResponse:
+    """Recap by agent type of the locked questions after the routine question, or only ?question=<id>, or only one
+    ?hazard=ความร้อน|น้ำท่วม (public: the big screen shows the current question's live while people answer, and each
+    hazard's levels when the session ends)."""
+    try:
+        return stats_service.build_agent_summary(conn, session_id, question, hazard)
+    except SessionNotFoundError as exc:
+        raise _handle_domain_error(exc) from exc
+
+
+@router.get("/{session_id}/people", response_model=list[LobbyPerson])
+def list_people_endpoint(session_id: str, conn: sqlite3.Connection = Depends(get_db)) -> list[LobbyPerson]:
+    """Who has joined, with their character and name (public: the big screen shows them while people join)."""
+    try:
+        return stats_service.list_lobby(conn, session_id)
+    except SessionNotFoundError as exc:
+        raise _handle_domain_error(exc) from exc
+
+
+@router.get("/{session_id}/walk", response_model=WalkResponse)
+def get_walk_endpoint(session_id: str, question: str, conn: sqlite3.Connection = Depends(get_db)) -> WalkResponse:
+    """Where each person was and went for the current or a locked place question, with why they moved (public: the
+    big screen walks their characters across a map, live while people answer)."""
+    try:
+        return stats_service.build_walk(conn, session_id, question)
+    except SessionNotFoundError as exc:
+        raise _handle_domain_error(exc) from exc
+
+
+@router.get("/{session_id}/scenes", response_model=list[str])
+def list_scenes_endpoint(session_id: str, conn: sqlite3.Connection = Depends(get_db)) -> list[str]:
+    """The lineup's scene links (public: the big screen loads them ahead so a scene opens without loading)."""
+    try:
+        return session_service.list_scene_urls(conn, session_id)
     except SessionNotFoundError as exc:
         raise _handle_domain_error(exc) from exc
 

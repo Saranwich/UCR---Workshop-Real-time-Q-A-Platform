@@ -189,3 +189,13 @@ def test_database_from_before_scene_steps_keeps_its_data(tmp_path: Path) -> None
     conn.commit()
     conn.close()
     manage_db.init_db(db_path).close()  # second run, other entry point: no-op
+
+
+def test_scenes_lists_the_lineup_scene_links_for_the_screen(client: TestClient) -> None:
+    sid = _session(client, "krt")
+    res = client.get(f"/api/sessions/{sid}/scenes")  # public: the big screen loads them ahead
+    assert res.status_code == 200
+    steps = client.get(f"/api/sessions/{sid}/steps", headers=HOST).json()
+    expected = [s["scene_url"].replace("{group}", "krt") for s in steps if s["type"] == "scene"]
+    assert res.json() == list(dict.fromkeys(expected)) and res.json()
+    assert client.get("/api/sessions/nope/scenes").status_code == 404
