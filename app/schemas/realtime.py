@@ -95,6 +95,8 @@ class AgentSummary(BaseModel):
     people: int
     levels: list[AgentLevel]
     reasons: list[AgentReason]  # most given first
+    # People who gave any reason, counted once per level: the base for each reason's share ("60% said ...").
+    reasoned: int = 0
 
 
 class SummaryLevel(BaseModel):

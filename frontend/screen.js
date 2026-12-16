@@ -481,10 +481,9 @@
       const who = el("p", "agent-cell-who", g.agent ? g.label : "ยังไม่ได้ตอบข้อกิจวัตร");
       const top = el("p", "agent-cell-line");
       const most = lv.top.length ? lv.counts[lv.top[0]] : 0;
-      top.append("เลือกมากสุด ", el("strong", "", lv.top.map((id) => placeName.get(id)).join(" / ") || "-"), ` ${most}/${lv.answered_count}`);
-      const why = el("p", "agent-cell-line");
-      why.append("เหตุผลอันดับ 1 ", el("strong", "", g.reasons.length ? shortLabel(g.reasons[0].label) : "-"));
-      cell.append(head, who, top, why);
+      top.append("เลือกมากสุด ", el("strong", "", lv.top.map((id) => placeName.get(id)).join(" / ") || "-"),
+        " ", el("strong", "agent-pct", `${lv.top.length > 1 ? "คนละ " : ""}${pct(most, lv.answered_count)}`));
+      cell.append(head, who, top, reasonShares(g, 2));
       strip.appendChild(cell);
     }
     wrap.appendChild(strip);
@@ -518,7 +517,7 @@
       topLine.append(topName, el("span", "q-agent-top-n", `${most}/${lv.answered_count} คน`));
       top.appendChild(topLine);
       body.append(top, rankBars(data.places, lv.counts, lv.answered_count, colour, placeName));
-      card.append(head, body, reasonList(g.reasons, colour, placeName, "เหตุผล", "ไม่มีใครเลือกเหตุผลในข้อนี้", 5));
+      card.append(head, body, reasonList(g.reasons, colour, placeName, g.reasoned ? `เหตุผล (จาก ${g.reasoned} คนที่ตอบ)` : "เหตุผล", "ไม่มีใครเลือกเหตุผลในข้อนี้", 5, g.reasoned));
       grid.appendChild(card);
     }
     wrap.appendChild(grid);
@@ -569,7 +568,28 @@
     return bar;
   }
 
-  function reasonList(reasons, colour, placeName, title, empty, limit = REASONS_SHOWN) {
+  // "60%": share of a whole, rounded; 0 when there is no whole.
+  function pct(n, total) {
+    return `${total ? Math.round((100 * n) / total) : 0}%`;
+  }
+
+  // The top reasons of an agent type on one line, each with the share of its people who gave it (stayers included).
+  function reasonShares(g, limit) {
+    const line = el("p", "agent-cell-line");
+    if (!g.reasons.length) {
+      line.textContent = "ยังไม่มีใครบอกเหตุผล";
+      return line;
+    }
+    const base = g.reasoned || 0;  // 0 from a server without the count: show counts instead of shares
+    line.append(base ? `เหตุผล (${base} คน) ` : "เหตุผล ");
+    g.reasons.slice(0, limit).forEach((r, i) => {
+      if (i) line.append(" · ");
+      line.append(el("strong", "", shortLabel(r.label)), " ", el("strong", "agent-pct", base ? pct(r.count, base) : `${r.count} คน`));
+    });
+    return line;
+  }
+
+  function reasonList(reasons, colour, placeName, title, empty, limit = REASONS_SHOWN, base = 0) {
     const box = el("div", "agent-reasons");
     box.appendChild(el("h4", "", title));
     if (!reasons.length) {
@@ -580,7 +600,7 @@
     const list = el("ol", "");
     for (const r of reasons.slice(0, limit)) {
       const li = el("li", "");
-      li.append(el("span", "agent-reason-text", shortLabel(r.label)), el("strong", "", `${r.count}`));
+      li.append(el("span", "agent-reason-text", shortLabel(r.label)), el("strong", "", base ? pct(r.count, base) : `${r.count}`));
       list.appendChild(li);
     }
     box.appendChild(list);
@@ -646,13 +666,13 @@
         const own = byHazard.get(hazard);
         const mine = own && own.agents.find((x) => x.choice_id === g.choice_id);
         if (split && hazard && own) {
-          part.appendChild(reasonList(mine ? mine.reasons : [], colour, placeName, `เหตุผลที่ให้บ่อย (${hazard})`, "ยังไม่มีคนเลือกเหตุผล"));
+          part.appendChild(reasonList(mine ? mine.reasons : [], colour, placeName, `เหตุผลที่ให้บ่อย (${hazard})`, "ยังไม่มีคนเลือกเหตุผล", REASONS_SHOWN, mine ? mine.reasoned : 0));
         }
         card.appendChild(part);
       }
       // No per-hazard reasons to hand (an older server, or levels of no known hazard): all reasons together.
       if (!split || ![...groups.keys()].every((h) => h && byHazard.has(h))) {
-        card.appendChild(reasonList(g.reasons, colour, placeName, "เหตุผลที่ให้บ่อย", "ยังไม่มีคนเลือกเหตุผล"));
+        card.appendChild(reasonList(g.reasons, colour, placeName, "เหตุผลที่ให้บ่อย", "ยังไม่มีคนเลือกเหตุผล", REASONS_SHOWN, g.reasoned));
       }
       grid.appendChild(card);
     }
@@ -889,7 +909,8 @@
         });
         const when = el("span", "hazard-agent-when",
           left < 0 ? "ส่วนใหญ่อยู่บ้านทุกระดับ" : `ส่วนใหญ่ออกจากบ้านตั้งแต่ระดับ ${left + 1}`);
-        const why = el("span", "hazard-agent-why", g.reasons.length ? `เหตุผลอันดับ 1 ${g.reasons[0].label}` : "ยังไม่มีเหตุผล");
+        const why = el("span", "hazard-agent-why", g.reasons.length
+          ? `เหตุผลอันดับ 1 ${shortLabel(g.reasons[0].label)}${g.reasoned ? ` ${pct(g.reasons[0].count, g.reasoned)}` : ""}` : "ยังไม่มีเหตุผล");
         card.append(tag, name, when, why);
         return card;
       }));

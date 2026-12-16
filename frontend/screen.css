@@ -1475,6 +1475,11 @@ body:has(.bar-row) .partners {
   font-weight: 600;
 }
 
+.agent-pct {
+  color: var(--accent-ink);
+  font-variant-numeric: tabular-nums;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .walk-bubble {
     transition: none;

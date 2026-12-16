@@ -253,3 +253,21 @@ def test_only_if_same_is_the_mirror_of_only_if_changed() -> None:
     assert follow_up_applies(stay, {"home"}, {"home"})
     assert not follow_up_applies(stay, {"home"}, {"park"})
     assert not follow_up_applies(stay, {"home"}, None)  # nothing to compare with
+
+
+def test_reasons_carry_their_base_for_shares(client: TestClient) -> None:
+    sid = _session(client, "lf")
+    a, b, c = _join(client, sid, 3)
+    _go(client, sid, "t_q1_routine")
+    for pid in (a, b, c):
+        _answer(client, sid, pid, "t_q1_routine", "carer")
+    client.post(f"/api/sessions/{sid}/lock", headers=HOST_HEADERS)
+    _go(client, sid, "t_heat1")
+    for pid in (a, b, c):
+        _answer(client, sid, pid, "t_heat1", "home")
+    _answer(client, sid, a, "t_heat1_why_home", "comfort", "distance")
+    _answer(client, sid, b, "t_heat1_why_home", "comfort")
+    client.post(f"/api/sessions/{sid}/lock", headers=HOST_HEADERS)
+    g = client.get(f"/api/sessions/{sid}/agent-summary?question=t_heat1").json()["agents"][0]
+    assert g["reasoned"] == 2  # c gave no reason: not in the base
+    assert g["reasons"][0]["count"] == 2  # comfort: 2 of 2 = 100%

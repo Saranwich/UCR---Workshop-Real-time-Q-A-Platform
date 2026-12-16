@@ -222,16 +222,17 @@ def build_agent_summary(conn: sqlite3.Connection, session_id: str, question_id: 
         members = {pid for pid, a in agent_of.items() if a == choice_id} if choice_id else answered_anything - agent_of.keys()
         if not members:
             continue
-        agent_levels, reason_counts = [], Counter()
+        agent_levels, reason_counts, reasoned = [], Counter(), 0
         for qid, chosen, reasons in level_data:
             counts = Counter(cid for pid, picks in chosen.items() if pid in members for cid in picks)
             most = max(counts.values(), default=0)
             agent_levels.append(AgentLevel(question_id=qid, answered_count=sum(1 for pid in chosen if pid in members),
                                            counts=dict(counts), top=[cid for cid in places if most and counts.get(cid) == most]))
             reason_counts.update(factor for pid, factor in reasons if pid in members)
+            reasoned += len({pid for pid, _factor in reasons if pid in members})
         result.append(AgentSummary(
             agent=n, choice_id=choice_id, label=label, people=len(members), levels=agent_levels,
-            reasons=[AgentReason(label=factor, count=k) for factor, k in reason_counts.most_common()],
+            reasons=[AgentReason(label=factor, count=k) for factor, k in reason_counts.most_common()], reasoned=reasoned,
         ))
     return AgentSummaryResponse(
         session_id=session_id, title=session["title"],
@@ -258,8 +259,10 @@ def build_combined_agent_summary(conn: sqlite3.Connection, session_ids: list[str
     merged: dict[str | None, dict] = {}
     for part in parts:
         for g in part.agents:
-            m = merged.setdefault(g.choice_id, {"agent": g.agent, "label": g.label, "people": 0, "levels": {}, "reasons": Counter()})
+            m = merged.setdefault(g.choice_id, {"agent": g.agent, "label": g.label, "people": 0, "levels": {}, "reasons": Counter(),
+                                                       "reasoned": 0})
             m["people"] += g.people
+            m["reasoned"] += g.reasoned
             for lv in g.levels:
                 acc = m["levels"].setdefault(lv.question_id, [0, Counter()])
                 acc[0] += lv.answered_count
@@ -275,7 +278,7 @@ def build_combined_agent_summary(conn: sqlite3.Connection, session_ids: list[str
                                            top=[cid for cid in places if most and counts.get(cid) == most]))
         agents.append(AgentSummary(
             agent=m["agent"], choice_id=choice_id, label=m["label"], people=m["people"], levels=agent_levels,
-            reasons=[AgentReason(label=label, count=k) for label, k in m["reasons"].most_common()],
+            reasons=[AgentReason(label=label, count=k) for label, k in m["reasons"].most_common()], reasoned=m["reasoned"],
         ))
     return AgentSummaryResponse(
         session_id=",".join(session_ids), title="สรุปรวม",
