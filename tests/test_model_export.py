@@ -24,7 +24,7 @@ FLOOD_PLACES = [p for p in HEAT_PLACES if p["id"] != "park"]
 def _level(qid: str, places: list[dict], previous: str | None) -> dict:
     follow_ups = [{"id": f"{qid}_where", "type": "free_text", "text": "ไปที่ไหน", "show_if": ["elsewhere"]}]
     for place in places:
-        follow = {"id": f"{qid}_why_{place['id']}", "type": "single_choice", "show_if": [place["id"]],
+        follow = {"id": f"{qid}_why_{place['id']}", "type": "multi_select", "show_if": [place["id"]],
                   "text": "ทำไม", "choices": REASONS}
         if previous:
             follow["only_if_changed"] = True
@@ -142,7 +142,8 @@ def answered(client: TestClient) -> tuple[str, str]:
 
 def test_headers_match_the_model_files(client: TestClient, answered: tuple[str, str]) -> None:
     files = _export(client, *answered)
-    assert set(files) == {"responses.csv", "choices_by_person.csv", "decision_rules.csv", "decision_rules_by_type.csv", "discussion-notes.json"}
+    assert set(files) == {"responses.csv", "choices_by_person.csv", "decision_rules.csv",
+                          "decision_rules_by_type.csv"}  # no discussion notes: the note-takers write their own
     assert _rows(files, "responses.csv")[0] == RESPONSES_HEADER
     assert _rows(files, "choices_by_person.csv")[0] == BY_PERSON_HEADER
     assert _rows(files, "decision_rules.csv")[0] == RULES_HEADER
@@ -195,18 +196,6 @@ def test_choices_by_person_and_rules(client: TestClient, answered: tuple[str, st
         ("หัวหน้าครัวเรือน ทำงานอยู่บ้าน", "อยู่บ้าน", "1", "1", "1", ""),
         ("อื่น ๆ", "ไปที่อื่น (บอกได้)", "1", "1", "1", ""),
     ]
-
-
-def test_notes_are_exported_with_their_step_and_phase(client: TestClient, answered: tuple[str, str]) -> None:
-    lf, krt = answered
-    notes = json.loads(_export(client, lf, krt)["discussion-notes.json"])
-    assert len(notes) == 1
-    note = notes[0]
-    assert {k: note[k] for k in ("room", "session", "scene", "scene_title", "phase", "tag", "text")} == {
-        "room": "lf", "session": lf, "scene": "heat_base", "scene_title": "ร้อนแบบทุกวันนี้", "phase": "revealed",
-        "tag": "ความสบายของพื้นที่", "text": "ศูนย์ร้อน"}
-    responses = _rows(_export(client, lf, krt), "responses.csv")[1]
-    assert note["round"] == responses[0]["round"]
 
 
 def test_notes_api(client: TestClient, answered: tuple[str, str]) -> None:
