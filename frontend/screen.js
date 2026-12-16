@@ -643,9 +643,8 @@
   const REASONS_SHOWN = 5;
 
   // End of the session, when the set has the daily-routine question: one card per agent type with where its
-  // people chose to be at each level, the most chosen place, and the reasons they gave.
-  // byHazard: hazard name -> that hazard's agent-summary, for the reasons given under each hazard.
-  function renderAgentSummary(data, byHazard = new Map()) {
+  // people chose to be at each level, the most chosen place, and under each level the reasons given per place.
+  function renderAgentSummary(data) {
     const note = document.querySelector("#ended-view > p");
     if (note) note.textContent = AGENT_VIEW ? "แต่ละกลุ่มเลือกอยู่ที่ไหนในแต่ละระดับ และเพราะอะไร · อัปเดตทุกครั้งที่ปิดรับคำตอบ" : "สรุปตาม Agent · แต่ละกลุ่มเลือกอยู่ที่ไหนในแต่ละระดับ และเพราะอะไร";
     const colour = new Map(data.places.map((p, i) => [p.choice_id, String(i + 1)]));
@@ -684,16 +683,7 @@
         if (known) part.dataset.hazard = known.key;
         if (split && hazard) part.appendChild(el("h4", "agent-hazard-name", hazard));
         part.appendChild(levelRows(rows, data, colour, placeName, split && hazard));
-        const own = byHazard.get(hazard);
-        const mine = own && own.agents.find((x) => x.choice_id === g.choice_id);
-        if (split && hazard && own) {
-          part.appendChild(reasonList(mine ? mine.reasons : [], colour, placeName, `เหตุผลที่ให้บ่อย (${hazard})`, "ยังไม่มีคนเลือกเหตุผล", REASONS_SHOWN, mine ? mine.reasoned : 0));
-        }
         card.appendChild(part);
-      }
-      // No per-hazard reasons to hand (an older server, or levels of no known hazard): all reasons together.
-      if (!split || ![...groups.keys()].every((h) => h && byHazard.has(h))) {
-        card.appendChild(reasonList(g.reasons, colour, placeName, "เหตุผลที่ให้บ่อย", "ยังไม่มีคนเลือกเหตุผล", REASONS_SHOWN, g.reasoned));
       }
       grid.appendChild(card);
     }
@@ -743,6 +733,8 @@
       const top = el("span", "agent-level-top", lv.top.length ? lv.top.map((id) => placeName.get(id)).join(" / ") : "–");
       if (lv.top.length === 1) top.dataset.c = colour.get(lv.top[0]);
       row.append(name, bar, top);
+      // Why, level by level: each place this group chose here, with the reasons given for it.
+      if (lv.answered_count && lv.reasons) row.appendChild(placeReasons(data.places, lv, colour, placeName, 4));
       levels.appendChild(row);
     });
     return levels;
@@ -932,18 +924,7 @@
     const run = ++summaryRun;
     const recap = AGENT_VIEW ? null : await loadHazardRecap();  // per-hazard replay, on the room's screen only
     if (run !== summaryRun) return;
-    const [byAgent, ...hazardRes] = await Promise.all([
-      fetch(recapUrl("agent-summary")),
-      ...HAZARDS.map((h) => fetch(recapUrl("agent-summary", { hazard: h.name })).catch(() => null)),
-    ]);
-    if (run !== summaryRun) return;
-    const byHazard = new Map();
-    for (const [i, res] of hazardRes.entries()) {
-      if (!res || !res.ok) continue;
-      const one = await res.json();
-      // An older server ignores ?hazard: only trust an answer that holds this hazard's levels alone.
-      if (one.levels.every((lv) => lv.hazard.startsWith(HAZARDS[i].name))) byHazard.set(HAZARDS[i].name, one);
-    }
+    const byAgent = await fetch(recapUrl("agent-summary"));
     if (run !== summaryRun) return;
     if (byAgent.ok) {
       const data = await byAgent.json();
@@ -951,7 +932,7 @@
       if (data.agents.length && data.levels.length) {
         summaryContainer.replaceChildren();
         if (recap) showHazardRecap(recap);
-        renderAgentSummary(data, byHazard);
+        renderAgentSummary(data);
         if (COMBINED) participantsCountEl.textContent = `รวม ${data.agents.reduce((n, g) => n + g.people, 0)} คน`;
         const note = document.querySelector("#ended-view > p");
         if (recap && note) note.textContent = "ดูทีละภัย ทีละระดับ · กดเล่น หรือกดลูกศรซ้ายขวา · การ์ดด้านล่างคือสรุปตาม Agent ทุกระดับ";

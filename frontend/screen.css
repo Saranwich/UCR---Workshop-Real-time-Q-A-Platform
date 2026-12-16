@@ -721,6 +721,12 @@ body:has(.bar-row) .partners {
   font-size: clamp(13px, 1vw, 16px);
 }
 
+.agent-level .place-reasons {
+  grid-column: 1 / -1;
+  margin: 0 0 6px;
+  font-size: clamp(13px, 0.95vw, 16px);
+}
+
 .agent-level-name {
   display: flex;
   flex-direction: column;
