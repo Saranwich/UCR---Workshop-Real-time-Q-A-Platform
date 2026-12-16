@@ -25,6 +25,7 @@ from app.schemas.realtime import (
 )
 from app.services.export_service import AGENT_TYPES, LEVELS
 from app.services.participant_service import QUESTION_TYPE_FREE_TEXT, follow_up_applies
+from app.services.reason_wording import reason_label
 from app.services.session_service import SessionNotFoundError
 
 
@@ -223,8 +224,9 @@ def build_agent_summary(conn: sqlite3.Connection, session_id: str, question_id: 
                 now = chosen_now.get(pid, set())
                 if not follow_up_applies(f, now, before.get(pid) if compare_with else None):
                     continue  # given for a place they then left, or as a mover/stayer they turned out not to be
+                left = before.get(pid) if compare_with else None
                 for place in set(f["show_if"]) & now:
-                    for said in {wording[(place, cid)] for cid in picked if cid in labels} | ({OTHER_REASON} if typed else set()):
+                    for said in {reason_label(f["id"], cid, wording[(place, cid)], left) for cid in picked if cid in labels} | ({OTHER_REASON} if typed else set()):
                         reasons.add((pid, said))
                         by_place.add((pid, place, said))
         level_data.append((q["id"], chosen_now, reasons, by_place))
@@ -476,7 +478,8 @@ def build_walk(conn: sqlite3.Connection, session_id: str, question_id: str) -> W
                 continue
             if q.get("compare_with_question_id") and not follow_up_applies(f, picks.get(pid, set()), before_picks.get(pid)):
                 continue  # answered before they changed their place: not why they are here now
-            given = [c["label"] for c in labels if c["id"] in picked] + ([typed] if typed else [])
+            left = before_picks.get(pid) if q.get("compare_with_question_id") else None
+            given = [reason_label(f["id"], c["id"], c["label"], left) for c in labels if c["id"] in picked] + ([typed] if typed else [])
             if given:
                 why[pid] = given
 

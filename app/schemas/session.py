@@ -21,6 +21,7 @@ class ChoiceResponse(BaseModel):
     order_index: int
     label: str
     image_url: str | None = None
+    label_from: dict[str, str] = {}  # place left at the level before -> wording for a mover from there
 
 class FollowUpQuestionResponse(BaseModel):
     id: str

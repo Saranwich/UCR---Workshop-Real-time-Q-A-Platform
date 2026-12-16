@@ -8,6 +8,7 @@ import uuid
 from app.database import session_repo
 from app.database.db import resolve_image_url
 from app.schemas.session import ChoiceResponse, FollowUpQuestionResponse, QuestionResponse, SessionStateResponse, StepResponse
+from app.services.reason_wording import label_from
 
 STATUS_LOBBY = "LOBBY"
 STATUS_IN_PROGRESS = "IN_PROGRESS"
@@ -59,6 +60,7 @@ def _choice_responses(conn: sqlite3.Connection, question_id: str, static_dir: Pa
             order_index=choice["order_index"],
             label=choice["label"],
             image_url=resolve_image_url(choice["image_path"], static_dir, f"{question_id}:{choice['id']}"),
+            label_from=label_from(question_id, choice["id"]),
         )
         for choice in session_repo.list_choices_for_question(conn, question_id)
     ]

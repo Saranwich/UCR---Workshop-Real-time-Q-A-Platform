@@ -25,6 +25,7 @@ import io
 import sqlite3
 
 from app.database import session_repo
+from app.services.reason_wording import reason_label
 from app.services.session_service import SessionNotFoundError
 
 
@@ -259,7 +260,8 @@ def build_export(conn: sqlite3.Connection, session_ids: list[str]) -> dict[str, 
                 # Several reasons may be ticked, plus one typed under "อื่น ๆ".
                 reason_ids = why.choice_ids if why else []
                 typed_reason = (why.text or "").strip() if why else ""
-                reasons = [reason_labels.get(why_id, {}).get(cid, cid) for cid in reason_ids]
+                reasons = [reason_label(why_id, cid, reason_labels.get(why_id, {}).get(cid, cid), {previous} if previous else None)
+                           for cid in reason_ids]  # as the person saw it: a mover's wording names the place they left
                 factors = list(dict.fromkeys(FACTORS[cid] for cid in reason_ids if cid in FACTORS))
                 if typed_reason:
                     reasons.append(f"{OTHER_REASON}: {typed_reason}")

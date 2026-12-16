@@ -340,3 +340,35 @@ def test_agent_reasons_leave_out_answers_that_no_longer_apply(client: TestClient
     assert not agent["label"].startswith(("reason", "still"))  # the agent's own label, never a reason
     assert agent["reasons"] == [{"label": "reason care", "count": 1}]
     assert agent["levels"][0]["reasons"] == {"home": [{"label": "reason care", "count": 1}]}
+
+
+def test_a_mover_from_the_park_sees_and_is_shown_reasons_worded_for_the_park(client: TestClient) -> None:
+    sid = _session(client, "lf")
+    a, b = _join(client, sid, 2)
+    _go(client, sid, "t_q1_routine")
+    for pid in (a, b):
+        _answer(client, sid, pid, "t_q1_routine", "carer")
+    client.post(f"/api/sessions/{sid}/lock", headers=HOST_HEADERS)
+    _go(client, sid, "t_heat1")
+    _answer(client, sid, a, "t_heat1", "park")
+    _answer(client, sid, b, "t_heat1", "home")
+    client.post(f"/api/sessions/{sid}/lock", headers=HOST_HEADERS)
+    _go(client, sid, "t_heat2")
+    # The phone gets the wording per place left with each choice; a reason that never names home has none.
+    follow = next(f for f in client.get(f"/api/sessions/{sid}").json()["current_question"]["follow_ups"] if f["id"] == "t_heat2_why_center")
+    indoor = next(c for c in follow["choices"] if c["id"] == "indoor")
+    assert indoor["label_from"]["park"] == "ที่สวนหย่อมร้อนจนนั่งไม่ไหว" and "home" not in indoor["label_from"]
+    assert next(c for c in follow["choices"] if c["id"] == "comfort")["label_from"] == {}
+    _answer(client, sid, a, "t_heat2", "center")  # from the park
+    _answer(client, sid, a, "t_heat2_why_center", "indoor")
+    _answer(client, sid, b, "t_heat2", "center")  # from home
+    _answer(client, sid, b, "t_heat2_why_center", "indoor")
+    client.post(f"/api/sessions/{sid}/lock", headers=HOST_HEADERS)
+
+    walk = {p["from_place"]: p["reasons"] for p in client.get(f"/api/sessions/{sid}/walk?question=t_heat2").json()["people"]}
+    assert walk == {"park": ["ที่สวนหย่อมร้อนจนนั่งไม่ไหว"], "home": ["reason indoor"]}
+    (agent,) = [g for g in client.get(f"/api/sessions/{sid}/agent-summary?question=t_heat2").json()["agents"] if g["agent"]]
+    assert {r["label"] for r in agent["levels"][0]["reasons"]["center"]} == {"ที่สวนหย่อมร้อนจนนั่งไม่ไหว", "reason indoor"}
+    _, rows = _rows(_export(client, sid), "responses.csv")
+    heat2 = {r["prev_place"]: (r["reasons"], r["factors"]) for r in rows if r["title"] == "ร้อนกว่าเดิม"}
+    assert heat2["สวนหย่อม"][0] == "ที่สวนหย่อมร้อนจนนั่งไม่ไหว" and heat2["สวนหย่อม"][1] == heat2["อยู่บ้าน"][1]  # same factor

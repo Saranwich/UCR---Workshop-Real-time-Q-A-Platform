@@ -198,6 +198,12 @@
     return q.text.replace("{previous}", previous);
   }
 
+  // A mover's reason worded for the place they left ("ที่สวนหย่อมร้อนจนนั่งไม่ไหว" rather than "ในบ้าน…").
+  function choiceLabel(choice) {
+    const from = myPreviousChoiceIds && myPreviousChoiceIds.length === 1 ? myPreviousChoiceIds[0] : null;
+    return (from && choice.label_from && choice.label_from[from]) || choice.label;
+  }
+
   function responseFor(question) {
     return question.id === currentSession.current_question.id ? currentMyResponse : followUpAnswers.get(question.id) || null;
   }
@@ -291,7 +297,7 @@
         num.className = "choice-num";
         num.textContent = String(index + 1);
         const label = document.createElement("span");
-        label.textContent = q.choices[index].label;
+        label.textContent = choiceLabel(q.choices[index]);
         row.append(num, label);
         block.appendChild(row);
       }
@@ -381,7 +387,7 @@
 
           const span = document.createElement("span");
           span.className = "choice-label";
-          span.textContent = choice.label;
+          span.textContent = choiceLabel(choice);
 
           row.appendChild(input);
           row.appendChild(num);
@@ -390,7 +396,7 @@
           if (choice.image_url) {
             const img = document.createElement("img");
             img.src = choice.image_url;
-            img.alt = choice.label;
+            img.alt = choiceLabel(choice);
             row.appendChild(img);
           }
 
