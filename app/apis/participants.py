@@ -8,11 +8,12 @@ from app.apis.sessions import get_settings
 from app.apis.ws import get_ws_manager
 from app.config import Settings
 from app.database.db import get_db
-from app.realtime.manager import ConnectionManager, EVENT_STATS_UPDATED, STATS_ROLES
+from app.realtime.manager import ConnectionManager
 from app.schemas.participant import (
     JoinSessionRequest,
     ParticipantResponse,
     ParticipantStateResponse,
+    SetAvatarRequest,
     SubmitResponseRequest,
     SubmitResponseResult,
 )
@@ -42,11 +43,10 @@ def _handle_domain_error(exc: Exception) -> HTTPException:
 async def join_session_endpoint(session_id: str, payload: JoinSessionRequest, conn: sqlite3.Connection = Depends(get_db), ws_manager: ConnectionManager = Depends(get_ws_manager)) -> ParticipantResponse:
     """Register an anonymous participant in a workshop session."""
     try:
-        participant = participant_service.join_session(conn, session_id, payload.age)
+        participant = participant_service.join_session(conn, session_id, payload.age, payload.nickname, payload.avatar)
     except (SessionNotFoundError, ResponseNotAllowedError) as exc:
         raise _handle_domain_error(exc) from exc
-    stats = stats_service.build_session_stats(conn, session_id)
-    await ws_manager.broadcast_to_roles(session_id, STATS_ROLES, EVENT_STATS_UPDATED, stats.model_dump())
+    await stats_service.broadcast(ws_manager, conn, session_id)
     return participant
 
 
@@ -56,6 +56,15 @@ def get_participant_state_endpoint(session_id: str, participant_id: str, conn: s
     try:
         return participant_service.get_participant_state(conn, session_id, participant_id, settings.static_dir)
     except (SessionNotFoundError, ParticipantNotFoundError) as exc:
+        raise _handle_domain_error(exc) from exc
+
+
+@router.put("/{session_id}/participants/{participant_id}/avatar", response_model=ParticipantResponse)
+def set_avatar_endpoint(session_id: str, participant_id: str, payload: SetAvatarRequest, conn: sqlite3.Connection = Depends(get_db)) -> ParticipantResponse:
+    """Change the participant's character before the session starts (only their own phone shows it, so nothing is broadcast)."""
+    try:
+        return participant_service.set_avatar(conn, session_id, participant_id, payload.avatar)
+    except (SessionNotFoundError, ParticipantNotFoundError, ResponseNotAllowedError) as exc:
         raise _handle_domain_error(exc) from exc
 
 
@@ -70,9 +79,9 @@ async def submit_response_endpoint(session_id: str, payload: SubmitResponseReque
             payload.question_id,
             payload.choice_ids,
             payload.answer_text,
+            skip=payload.skip,
         )
     except (SessionNotFoundError, ParticipantNotFoundError, ResponseNotAllowedError, InvalidResponsePayloadError) as exc:
         raise _handle_domain_error(exc) from exc
-    stats = stats_service.build_session_stats(conn, session_id)
-    await ws_manager.broadcast_to_roles(session_id, STATS_ROLES, EVENT_STATS_UPDATED, stats.model_dump())
+    await stats_service.broadcast(ws_manager, conn, session_id)
     return result

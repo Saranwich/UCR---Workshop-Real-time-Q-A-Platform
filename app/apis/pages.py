@@ -36,6 +36,12 @@ def screen_page(session_id: str) -> FileResponse:
     return FileResponse(FRONTEND_DIR / "screen.html")
 
 
+@router.get("/combined", include_in_schema=False)
+def combined_page() -> FileResponse:
+    """Serve the combined summary: the big screen's end-of-session recap for ?sessions=<id>,<id> taken as one room."""
+    return FileResponse(FRONTEND_DIR / "screen.html")
+
+
 @router.get("/api/sessions/{session_id}/qr.svg")
 def session_qr_svg(session_id: str, request: Request, conn: sqlite3.Connection = Depends(get_db)) -> Response:
     """Generate an offline SVG QR code pointing to the participant join URL."""

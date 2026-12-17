@@ -1,0 +1,49 @@
+{
+  "id": "follow_up_demo",
+  "name": "ตัวอย่างคำถามต่อ (follow-up)",
+  "questions": [
+    {
+      "id": "q_go",
+      "type": "single_choice",
+      "text": "บ่ายวันที่ร้อนจัด คุณจะไปพื้นที่ส่วนกลางที่มีแอร์ไหม?",
+      "choices": [
+        { "id": "go", "label": "ไป" },
+        { "id": "maybe", "label": "ไป ถ้ามีคนพาไป" },
+        { "id": "stay", "label": "ไม่ไป อยู่บ้าน" }
+      ],
+      "follow_ups": [
+        {
+          "id": "q_go_when",
+          "show_if": ["go", "maybe"],
+          "type": "single_choice",
+          "text": "จะไปช่วงเวลาไหน?",
+          "choices": [
+            { "id": "morning", "label": "ช่วงเช้า" },
+            { "id": "noon", "label": "เที่ยงถึงบ่ายสาม" },
+            { "id": "evening", "label": "ช่วงเย็น" }
+          ]
+        },
+        {
+          "id": "q_go_need",
+          "show_if": ["maybe"],
+          "type": "multi_select",
+          "text": "ต้องการให้ใครช่วยพาไป?",
+          "choices": [
+            { "id": "family", "label": "ลูกหลาน" },
+            { "id": "neighbor", "label": "เพื่อนบ้าน" },
+            { "id": "volunteer", "label": "อสม. หรืออาสาสมัคร" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q_next",
+      "type": "single_choice",
+      "text": "ข้อถัดไป (ทุกคนตอบพร้อมกัน)",
+      "choices": [
+        { "id": "a", "label": "ตัวเลือก ก" },
+        { "id": "b", "label": "ตัวเลือก ข" }
+      ]
+    }
+  ]
+}

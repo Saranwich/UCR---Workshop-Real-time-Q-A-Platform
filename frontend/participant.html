@@ -3,47 +3,91 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Participant — UCR Workshop</title>
-  <link rel="stylesheet" href="/assets/participant.css">
+  <title>ร่วมตอบ · UCR Workshop</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Kanit:wght@600&family=Sarabun:wght@400;500;600&display=swap">
+  <link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/theme.css?v=20261216">
+  <link rel="stylesheet" href="/assets/participant.css?v=20261218b">
+  <link rel="stylesheet" href="/assets/thanks.css?v=20261218b">
 </head>
 <body>
   <main class="container">
+    <div class="brandbar brandbar-compact"><img src="/assets/brand/baan-yu-yen-logo.webp" alt="บ้านอยู่เย็น Happy Home Resilient Community" width="186" height="50"></div>
     <header class="top-bar">
       <h1 id="session-title">Workshop Q&amp;A</h1>
-      <span id="conn-status" class="status-text">Offline</span>
+      <span id="conn-status" class="status-text status-dot" hidden></span>
     </header>
 
     <section class="card" id="join-section" hidden>
       <h2>เข้าร่วมกิจกรรม</h2>
-      <p>ระบบไม่เก็บชื่อหรือข้อมูลระบุตัวตน กรอกแค่อายุเพื่อเริ่มครับ</p>
+      <p>กรอกชื่อเล่นกับอายุเพื่อเริ่มครับ ไม่ต้องใช้ชื่อจริง</p>
       <form id="join-form">
+        <label>ชื่อเล่น
+          <input type="text" id="nickname-input" maxlength="30" required autocomplete="nickname">
+        </label>
         <label>อายุ (1–119)
           <input type="number" id="age-input" min="1" max="119" required inputmode="numeric">
         </label>
-        <button type="submit">Join Workshop</button>
+        <div class="avatar-pick" id="avatar-pick" hidden>
+          <span class="avatar-pick-label">ตัวละครของเรา</span>
+          <div class="avatar-pick-row">
+            <button type="button" class="avatar-nav secondary" id="avatar-prev" aria-label="ตัวละครก่อนหน้า">‹</button>
+            <div class="avatar-stage avatar-stage-big" id="avatar-stage-join"></div>
+            <button type="button" class="avatar-nav secondary" id="avatar-next" aria-label="ตัวละครถัดไป">›</button>
+          </div>
+          <span class="avatar-pick-name" id="avatar-pick-name"></span>
+        </div>
+        <button type="submit">เข้าร่วม</button>
       </form>
       <p id="join-error" class="error" hidden></p>
     </section>
 
+    <section class="card me-card" id="me-card" hidden>
+      <div class="avatar-stage avatar-stage-small" id="avatar-stage-me"></div>
+      <div class="me-text">
+        <div class="me-row">
+          <strong id="me-name"></strong>
+          <button type="button" class="secondary me-change" id="me-change">เปลี่ยนตัวละคร</button>
+        </div>
+        <span class="me-type" id="me-type"></span>
+      </div>
+    </section>
+
     <section class="card" id="lobby-section" hidden>
-      <h2>อยู่ในห้องรอ (LOBBY)</h2>
-      <p>รอผู้จัดกดเริ่มคำถามข้อแรก...</p>
+      <h2>รอเริ่มกิจกรรม</h2>
+      <p>เมื่อผู้จัดเริ่มข้อแรก คำถามจะขึ้นที่นี่เอง</p>
+    </section>
+
+    <section class="card scene-card" id="scene-section" hidden>
+      <p class="scene-kicker">ดูที่จอใหญ่</p>
+      <h2 id="scene-title"></h2>
+      <p>ช่วงนี้ยังไม่ต้องตอบ เดี๋ยวคำถามจะขึ้นที่มือถือเอง</p>
     </section>
 
     <section class="card" id="question-section" hidden>
       <div class="q-meta">
-        <span id="q-progress">Question 1 / 1</span>
-        <span id="q-locked-badge" class="badge" hidden>LOCKED</span>
+        <span id="q-progress"></span>
+        <span id="q-locked-badge" class="badge" hidden>ปิดรับคำตอบแล้ว</span>
       </div>
       <h2 id="q-text"></h2>
+      <p id="q-previous" class="q-previous" hidden></p>
       <img id="q-img" class="q-img" hidden alt="Question image">
 
       <form id="answer-form">
         <div id="choices-container"></div>
+        <div id="other-container" class="other-field" hidden>
+          <label for="other-input">อื่น ๆ พิมพ์เองได้</label>
+          <input type="text" id="other-input" maxlength="200" autocomplete="off">
+        </div>
         <div id="text-container" hidden>
-          <textarea id="free-text-input" rows="4" placeholder="พิมพ์คำตอบของคุณที่นี่..."></textarea>
+          <textarea id="free-text-input" rows="4" placeholder="พิมพ์คำตอบ"></textarea>
+          <p id="text-hint" class="text-hint" hidden>ใส่ที่ตอบไว้ระดับก่อนให้แล้ว แก้ได้ หรือกดส่งเลย</p>
         </div>
         <div class="actions">
+          <button type="button" id="btn-back" class="secondary" hidden>← ย้อนกลับ</button>
           <button type="submit" id="btn-submit">ส่งคำตอบ</button>
           <button type="button" id="btn-clear" class="secondary">ล้างคำตอบ</button>
         </div>
@@ -52,12 +96,20 @@
       <p id="answer-error" class="error" hidden></p>
     </section>
 
+    <section class="card" id="wait-section" hidden>
+      <h2 id="wait-title">ส่งคำตอบแล้ว</h2>
+      <p id="wait-note">รอเพื่อน ๆ ตอบให้ครบ แล้วดูสรุปที่จอใหญ่ด้วยกัน</p>
+      <div class="my-answers" id="my-answers"></div>
+      <button type="button" id="btn-edit" class="secondary">แก้คำตอบ</button>
+    </section>
+
     <section class="card" id="ended-section" hidden>
       <h2>จบกิจกรรมแล้ว</h2>
       <p>ขอบคุณที่เข้าร่วมเวิร์กชอปครับ</p>
     </section>
   </main>
 
-  <script src="/assets/participant.js"></script>
+  <script src="/assets/thanks.js?v=20261218a"></script>
+  <script src="/assets/participant.js?v=20261218h"></script>
 </body>
 </html>

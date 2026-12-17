@@ -3,10 +3,12 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 
+from app.apis.combined import router as combined_router
 from app.apis.pages import FRONTEND_DIR, router as pages_router
+from app.apis.export import router as export_router
 from app.apis.participants import router as participants_router
 from app.apis.sessions import router as sessions_router
 from app.apis.ws import router as ws_router
@@ -29,9 +31,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = resolved_settings
     app.state.ws_manager = ConnectionManager()
     app.include_router(sessions_router)
+    app.include_router(export_router)
+    app.include_router(combined_router)
     app.include_router(participants_router)
     app.include_router(ws_router)
     app.include_router(pages_router)
+
+    @app.middleware("http")
+    async def revalidate_pages(request: Request, call_next):
+        """Make browsers check for a newer page, script or stylesheet on every load (cheap 304s)."""
+        response = await call_next(request)
+        if not request.url.path.startswith("/api/") and "cache-control" not in response.headers:
+            response.headers["Cache-Control"] = "no-cache"
+        return response
 
     @app.get("/health", tags=["system"])
     def health_check() -> dict[str, str]:
