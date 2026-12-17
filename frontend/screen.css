@@ -1515,80 +1515,6 @@ body:has(.bar-row) .partners {
   background: var(--c);
 }
 
-/* Reasons fold under each place: click the place (or "แสดงเหตุผลทั้งหมด") to read them. */
-.reasons-bar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  margin: 2px 0 8px;
-  color: var(--ink-3);
-  font-size: clamp(14px, 0.95vw, 16px);
-}
-
-.agent-legend .reasons-bar {
-  margin: 0 0 0 auto;
-}
-
-.reasons-all {
-  padding: 6px 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  cursor: pointer;
-}
-
-.reasons-all:hover {
-  background: var(--surface-2);
-}
-
-.place-reasons-item > summary {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  cursor: pointer;
-  list-style: none;
-}
-
-.place-reasons-item > summary::-webkit-details-marker {
-  display: none;
-}
-
-/* A small chevron after the place: points down once open. */
-.place-reasons-item > summary::after {
-  content: "";
-  align-self: center;
-  width: 6px;
-  height: 6px;
-  margin-left: 2px;
-  border-right: 2px solid var(--ink-3);
-  border-bottom: 2px solid var(--ink-3);
-  transform: rotate(-45deg);
-  transition: transform 0.15s ease;
-}
-
-.place-reasons-item[open] > summary::after {
-  transform: rotate(45deg);
-}
-
-.place-reasons-item > summary:focus-visible {
-  outline: 2px solid var(--accent, #0b6aa2);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-.place-reasons-item .place-reasons-why {
-  margin-top: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .place-reasons-item > summary::after {
-    transition: none;
-  }
-}
-
 /* Under the place: one reason a line, its share lined up on the right. */
 .place-reasons-why {
   display: grid;
@@ -1613,6 +1539,10 @@ body:has(.bar-row) .partners {
 .agent-share {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.place-reasons-more {
+  color: var(--ink-3);
 }
 
 .agent-pct {
