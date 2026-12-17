@@ -773,6 +773,22 @@ export function createWalk() {
     if (!frame) redraw();
   }).observe(root);
 
+  // The map draws only when something changes. The browser may take its GPU context back while the tab sits in the
+  // background or the machine sleeps, which leaves the canvas blank: draw again once the context is restored and
+  // whenever the tab is shown again. A context the browser never gives back: reload the page (it rebuilds from the
+  // server) rather than leave the room looking at an empty map.
+  const canvas = renderer.domElement;
+  const contextLost = () => renderer.getContext().isContextLost();
+  canvas.addEventListener("webglcontextlost", (e) => e.preventDefault());  // asks the browser to restore it
+  canvas.addEventListener("webglcontextrestored", () => {
+    if (root.isConnected && !frame) redraw();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !root.isConnected) return;
+    if (!frame) redraw();
+    if (contextLost()) window.setTimeout(() => { if (contextLost() && !document.hidden) window.location.reload(); }, 4000);
+  });
+
   return {
     element: root,
     // After the question is locked the room can replay it person by person.
