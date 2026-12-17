@@ -372,3 +372,24 @@ def test_a_mover_from_the_park_sees_and_is_shown_reasons_worded_for_the_park(cli
     _, rows = _rows(_export(client, sid), "responses.csv")
     heat2 = {r["prev_place"]: (r["reasons"], r["factors"]) for r in rows if r["title"] == "ร้อนกว่าเดิม"}
     assert heat2["สวนหย่อม"][0] == "ที่สวนหย่อมร้อนจนนั่งไม่ไหว" and heat2["สวนหย่อม"][1] == heat2["อยู่บ้าน"][1]  # same factor
+
+
+def test_unfinished_tells_the_host_who_has_not_finished_before_ending(client: TestClient) -> None:
+    sid = _session(client, "lf")
+    a, b = _join(client, sid, 2)
+    assert client.get(f"/api/sessions/{sid}/unfinished").status_code == 401  # host only
+    _go(client, sid, "t_q1_routine")
+    for pid in (a, b):
+        _answer(client, sid, pid, "t_q1_routine", "carer")
+    _go(client, sid, "t_heat1")
+    _answer(client, sid, a, "t_heat1", "home")
+    _answer(client, sid, a, "t_heat1_why_home", "indoor")
+    _answer(client, sid, b, "t_heat1", "home")  # its reason question still open
+    status = client.get(f"/api/sessions/{sid}/unfinished", headers=HOST_HEADERS).json()
+    assert status["total_participants"] == 2
+    assert [(s["question_id"], s["missing"]) for s in status["steps"]] == [("t_heat1", 1)]
+    assert status["not_asked"] > 0  # later levels never reached
+    client.put(f"/api/sessions/{sid}/responses", json={"participant_id": b, "question_id": "t_heat1_why_home", "choice_ids": [], "skip": True})
+    assert client.get(f"/api/sessions/{sid}/unfinished", headers=HOST_HEADERS).json()["steps"] == []  # a skip counts as done
+    # Only a warning: the host can still end.
+    assert client.post(f"/api/sessions/{sid}/end", headers=HOST_HEADERS).status_code == 200

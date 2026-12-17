@@ -41,6 +41,21 @@ class AgentResults(BaseModel):
     small_group: bool = False
 
 
+class UnfinishedStep(BaseModel):
+    question_id: str
+    index: int  # numbered among question steps, as the room saw them
+    text: str
+    missing: int  # participants without a full answer (follow-ups they were asked included)
+
+
+class UnfinishedResponse(BaseModel):
+    """For the host's End button: who has not finished, so ending early is a choice, not an accident."""
+    session_id: str
+    total_participants: int
+    steps: list[UnfinishedStep] = []  # asked questions someone has not finished
+    not_asked: int = 0  # question steps the room has not reached yet
+
+
 class SessionStatsResponse(BaseModel):
     session_id: str
     current_question_id: str | None = None

@@ -9,7 +9,7 @@ from app.apis.ws import get_ws_manager
 from app.config import Settings
 from app.database.db import get_db
 from app.realtime.manager import ALL_ROLES, ConnectionManager, EVENT_SESSION_UPDATED
-from app.schemas.realtime import AgentSummaryResponse, LobbyPerson, SessionSummaryResponse, WalkResponse
+from app.schemas.realtime import AgentSummaryResponse, LobbyPerson, SessionSummaryResponse, UnfinishedResponse, WalkResponse
 from app.schemas.session import AddSceneRequest, CreateSessionRequest, JumpRequest, ReorderStepsRequest, SessionStateResponse, StepResponse
 from app.services import session_service, stats_service
 from app.services.session_service import (
@@ -78,6 +78,15 @@ def get_summary_endpoint(session_id: str, conn: sqlite3.Connection = Depends(get
     """Results of every locked question (public, same rules as the big screen) for the end-of-session recap."""
     try:
         return stats_service.build_summary(conn, session_id)
+    except SessionNotFoundError as exc:
+        raise _handle_domain_error(exc) from exc
+
+
+@router.get("/{session_id}/unfinished", response_model=UnfinishedResponse, dependencies=[Depends(require_host_pin)])
+def get_unfinished_endpoint(session_id: str, conn: sqlite3.Connection = Depends(get_db)) -> UnfinishedResponse:
+    """Who has not finished, for the warning before the host ends the session early (host only)."""
+    try:
+        return stats_service.build_unfinished(conn, session_id)
     except SessionNotFoundError as exc:
         raise _handle_domain_error(exc) from exc
 

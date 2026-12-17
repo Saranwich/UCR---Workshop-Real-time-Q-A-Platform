@@ -10,7 +10,7 @@
   <link rel="icon" href="/assets/brand/favicon.ico" sizes="any">
   <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/theme.css?v=20261216">
-  <link rel="stylesheet" href="/assets/host.css?v=20261216">
+  <link rel="stylesheet" href="/assets/host.css?v=20261218a">
 </head>
 <body>
   <main class="container">
@@ -120,6 +120,16 @@
   </main>
   <footer class="partners"><img src="/assets/brand/partners.webp" alt="ThaiCI by Environmental Fund, IKI International Climate Initiative, GIZ, มหาวิทยาลัยธรรมศาสตร์ และหน่วยงานร่วม" width="1200" height="73"></footer>
 
-  <script src="/assets/host.js?v=20261217a"></script>
+  <dialog id="end-dialog" class="end-dialog" aria-labelledby="end-title">
+    <h2 id="end-title">ยังมีคนตอบไม่ครบ</h2>
+    <p class="meta">จบกิจกรรมแล้วจะตอบเพิ่มไม่ได้อีก</p>
+    <ul id="end-list"></ul>
+    <div class="end-actions">
+      <button id="end-cancel" type="button">กลับไปก่อน</button>
+      <button id="end-confirm" type="button" class="danger">จบกิจกรรมเลย</button>
+    </div>
+  </dialog>
+
+  <script src="/assets/host.js?v=20261218a"></script>
 </body>
 </html>

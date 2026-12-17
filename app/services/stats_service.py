@@ -24,6 +24,8 @@ from app.schemas.realtime import (
     QuestionResults,
     QuestionSummary,
     SessionStatsResponse,
+    UnfinishedResponse,
+    UnfinishedStep,
     SessionSummaryResponse,
 )
 from app.services.export_service import AGENT_TYPES, LEVELS
@@ -394,6 +396,29 @@ def for_screen(stats: SessionStatsResponse) -> SessionStatsResponse:
                                         "by_agent": []})
     # Every agent group is shown with its numbers, however small (asked for by the workshop team).
     return stats.model_copy(update={"follow_ups": _screen_follow_ups(stats.follow_ups)})
+
+
+def build_unfinished(conn: sqlite3.Connection, session_id: str) -> UnfinishedResponse:
+    """Per question the room has been asked (locked, answered by someone, or on screen now), how many participants
+    have not answered it in full; and how many question steps were never reached."""
+    session = session_repo.get_session(conn, session_id)
+    if session is None:
+        raise SessionNotFoundError(f"Session '{session_id}' not found")
+    total = stats_repo.count_participants(conn, session_id)
+    asked = set(session_repo.list_locked_question_ids(conn, session_id))
+    asked |= {row[0] for row in conn.execute("SELECT DISTINCT question_id FROM responses WHERE session_id = ?", (session_id,))}
+    if session["current_question_id"]:
+        asked.add(session["current_question_id"])
+    questions = [q for q in session_repo.list_questions_for_set(conn, session["question_set_id"]) if q["type"] != "scene"]
+    steps, not_asked = [], 0
+    for index, q in enumerate(questions, start=1):
+        if q["id"] not in asked:
+            not_asked += 1
+            continue
+        complete = _question_stats(conn, session_id, q)[3]
+        if total - len(complete) > 0:
+            steps.append(UnfinishedStep(question_id=q["id"], index=index, text=q["text"], missing=total - len(complete)))
+    return UnfinishedResponse(session_id=session_id, total_participants=total, steps=steps, not_asked=not_asked)
 
 
 def _closed_question_ids(conn: sqlite3.Connection, session: dict) -> set[str]:

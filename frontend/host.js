@@ -338,6 +338,7 @@
   }
 
   function renderStats(stats) {
+    refreshEndLock();
     totalParticipants.textContent = String(stats.total_participants);
     answeredCount.textContent = String(stats.answered_count);
     completeCount.textContent = `${stats.complete_count} / ${stats.total_participants}`;
@@ -475,7 +476,51 @@
   btnPrev.addEventListener("click", () => runAction("prev"));
   btnLock.addEventListener("click", () => runAction("lock"));
   btnNext.addEventListener("click", () => runAction("next"));
-  btnEnd.addEventListener("click", () => runAction("end"));
+  // End Session: once everyone has finished every question asked so far (and the room has reached them all) it ends
+  // at once; before that the button looks locked and asks first, but the host can still end.
+  const endDialog = document.getElementById("end-dialog");
+  const endList = document.getElementById("end-list");
+  let endCheck = null;
+  async function fetchUnfinished() {
+    if (!activeSessionId) return null;
+    const res = await fetch(`/api/sessions/${encodeURIComponent(activeSessionId)}/unfinished`, { headers: { "X-Host-Pin": getPin() } })
+      .catch(() => null);
+    return res && res.ok ? res.json() : null;
+  }
+  const isOpen = (u) => !u || u.steps.length > 0 || u.not_asked > 0;
+  function markEnd(u) {
+    const locked = !!(currentState && currentState.status === "IN_PROGRESS") && isOpen(u);
+    btnEnd.classList.toggle("locked", locked);
+    btnEnd.title = locked ? "ยังมีคนตอบไม่ครบ กดแล้วจะเตือนก่อนจบ" : "";
+  }
+  function refreshEndLock() {
+    if (endCheck || !currentState || currentState.status !== "IN_PROGRESS") return markEnd(null);
+    endCheck = fetchUnfinished().then(markEnd).finally(() => { endCheck = null; });
+  }
+  btnEnd.addEventListener("click", async () => {
+    if (!currentState || currentState.status !== "IN_PROGRESS") return runAction("end");
+    const u = await fetchUnfinished();
+    markEnd(u);
+    if (!isOpen(u)) return runAction("end");
+    const item = (text, n) => {
+      const li = document.createElement("li");
+      li.append(text, " ");
+      if (n !== undefined) li.appendChild(Object.assign(document.createElement("b"), { textContent: `ยังไม่ครบ ${n} คน` }));
+      return li;
+    };
+    endList.replaceChildren();
+    if (!u) endList.appendChild(item("ตรวจไม่ได้ว่าทุกคนตอบครบหรือยัง"));
+    else {
+      for (const s of u.steps) endList.appendChild(item(`ข้อ ${s.index} · ${s.text.replace(/\s*\([^)]*\)\s*$/, "")}`, s.missing));
+      if (u.not_asked) endList.appendChild(item(`ยังไม่ได้ถามอีก ${u.not_asked} ข้อ`));
+    }
+    endDialog.showModal();
+  });
+  document.getElementById("end-cancel").addEventListener("click", () => endDialog.close());
+  document.getElementById("end-confirm").addEventListener("click", () => {
+    endDialog.close();
+    runAction("end");
+  });
 
   // Model export: the zip comes back through fetch so the PIN stays in a header, never in a URL.
   document.getElementById("btn-export").addEventListener("click", async () => {
