@@ -1,10 +1,13 @@
 """Service layer for assembling real-time session statistics from SQLite."""
 
+import asyncio
 from collections import Counter
 import hashlib
+import logging
 import sqlite3
 
 from app.database import participant_repo, session_repo, stats_repo
+from app.database.db import open_connection
 from app.schemas.realtime import (
     AgentLevel,
     AgentReason,
@@ -337,10 +340,49 @@ def _screen_follow_ups(follow_ups: list[FollowUpStats]) -> list[FollowUpStats]:
     ]
 
 
+logger = logging.getLogger(__name__)
+
+# A room answering together sends one answer after another; the stats are rebuilt for the whole room each time
+# (~20 ms for 80 people). They are sent at most once per BROADCAST_DELAY_S per session instead, built off the event
+# loop, so a burst of answers costs one rebuild and the server keeps taking requests meanwhile.
+BROADCAST_DELAY_S = 0.25
+_queued: set[str] = set()
+_tasks: set[asyncio.Task] = set()  # held so a pending broadcast is not garbage-collected
+
+
+def _build_from_path(db_path: str, session_id: str) -> SessionStatsResponse:
+    conn = open_connection(db_path)
+    try:
+        return build_session_stats(conn, session_id)
+    finally:
+        conn.close()
+
+
 async def broadcast(ws_manager, conn: sqlite3.Connection, session_id: str) -> None:
-    """Broadcast fresh stats: everything to the host, the big-screen copy to screens."""
-    stats = build_session_stats(conn, session_id)
-    await ws_manager.broadcast_stats(session_id, stats, for_screen(stats))
+    """Broadcast fresh stats: everything to the host, the big-screen copy to screens (coalesced, see above)."""
+    db_path = conn.execute("PRAGMA database_list").fetchone()[2]
+    if not db_path:  # an in-memory database cannot be reopened: send now
+        stats = build_session_stats(conn, session_id)
+        await ws_manager.broadcast_stats(session_id, stats, for_screen(stats))
+        return
+    if session_id in _queued:
+        return  # the update already on its way is built after this answer, so it includes it
+
+    async def send_later() -> None:
+        try:
+            await asyncio.sleep(BROADCAST_DELAY_S)
+        finally:
+            _queued.discard(session_id)  # answers from here on queue the next update
+        try:
+            stats = await asyncio.to_thread(_build_from_path, db_path, session_id)
+            await ws_manager.broadcast_stats(session_id, stats, for_screen(stats))
+        except Exception:
+            logger.exception("stats broadcast failed for %s", session_id)
+
+    _queued.add(session_id)
+    task = asyncio.create_task(send_later())
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
 
 
 def for_screen(stats: SessionStatsResponse) -> SessionStatsResponse:

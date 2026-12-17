@@ -395,14 +395,19 @@
   let agentBusy = false;      // one fetch at a time; answers arriving meanwhile are folded into the next one
   let agentNext = null;
 
-  // The 3D map is loaded the first time it is needed; without WebGL the screen keeps the cards below.
+  // The 3D map is loaded the first time it is needed; without WebGL the screen keeps the cards below. A load that
+  // failed (the server or the network hiccuped) is tried again on a later update, a few times, 5 s apart.
   let walkView = null;
   let walkLoading = null;
+  let walkFails = 0;
   function loadWalk() {
     if (!walkLoading) {
       walkLoading = import("/assets/walk3d.js?v=20261218a")
         .then((kit) => { walkView = kit.createWalk(); })
-        .catch((err) => { console.warn("3D map unavailable, showing cards", err); });
+        .catch((err) => {
+          console.warn("3D map unavailable, showing cards", err);
+          if (++walkFails < 4) window.setTimeout(() => { walkLoading = null; }, 5000);
+        });
     }
     return walkLoading;
   }
