@@ -1492,11 +1492,9 @@ body:has(.bar-row) .partners {
   line-height: 1.4;
 }
 
-.place-reasons li {
+.place-reasons > li {
   display: grid;
-  grid-template-columns: minmax(7.5em, max-content) minmax(0, 1fr);
-  gap: 10px;
-  align-items: baseline;
+  gap: 2px;
 }
 
 .place-reasons-name {
@@ -1517,8 +1515,21 @@ body:has(.bar-row) .partners {
   background: var(--c);
 }
 
+/* Under the place: one reason a line, its share lined up on the right. */
 .place-reasons-why {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0 0 0 16px;
+  list-style: none;
   color: var(--ink-2);
+}
+
+.place-reasons-why li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
 }
 
 .place-reasons-why .none {

@@ -594,21 +594,20 @@
       name.dataset.c = colour.get(id);
       const here = lv.counts[id];
       name.append(placeName.get(id), " ", share(here, lv.answered_count));
-      // Shares of everyone at this place, so "ไม่ใส่เหตุผล" (sent or skipped without one) is a share too.
-      const why = el("span", "place-reasons-why");
+      // One reason a line under the place, its share on the right. Shares of everyone at this place, so
+      // "ไม่ใส่เหตุผล" (sent or skipped without one) is a share too.
+      const why = el("ul", "place-reasons-why");
       const reasons = (lv.reasons || {})[id] || [];
       const silent = here - ((lv.reasoned || {})[id] || 0);
-      reasons.slice(0, 2).forEach((r, i) => {
-        if (i) why.append(" · ");
-        why.append(shortLabel(r.label), " ", share(r.count, here));
-      });
-      if (silent > 0) {
-        if (reasons.length) why.append(" · ");
-        const none = el("span", "none", "ไม่ใส่เหตุผล ");
-        none.append(share(silent, here));
-        why.append(none);
-      }
-      li.append(name, why);
+      const line = (text, n, cls = "") => {
+        const row = el("li", cls);
+        row.append(el("span", "place-reasons-text", text), share(n, here));
+        why.appendChild(row);
+      };
+      for (const r of reasons.slice(0, 2)) line(shortLabel(r.label), r.count);
+      if (silent > 0) line("ไม่ใส่เหตุผล", silent, "none");
+      li.append(name);
+      if (why.childElementCount) li.appendChild(why);
       list.appendChild(li);
     }
     if (chosen.length > limit) list.appendChild(el("li", "place-reasons-more", `และอีก ${chosen.length - limit} ที่`));
