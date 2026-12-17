@@ -484,10 +484,10 @@
       head.append(el("span", "agent-card-chip", g.agent ? `Agent ${g.agent}` : "ไม่ระบุ"), el("span", "agent-cell-n", `${lv.answered_count} คน`));
       // Who this agent is, as the routine question put it; the shirts in the scene are this agent's colour.
       const who = el("p", "agent-cell-who", g.agent ? g.label : "ยังไม่ได้ตอบข้อกิจวัตร");
-      cell.append(head, who, placeReasons(data.places, lv, colour, placeName, 3));
+      cell.append(head, who, placeReasons(data.places, lv, colour, placeName, `${g.choice_id}|${lv.question_id}`));
       strip.appendChild(cell);
     }
-    wrap.appendChild(strip);
+    wrap.append(reasonsBar(), strip);
     return wrap;
   }
 
@@ -583,11 +583,30 @@
 
   // One line per place this agent type chose, most chosen first: the place and its share, then why the people
   // there chose it (each reason's share of those who gave one), so every reason sits next to its own place.
-  function placeReasons(places, lv, colour, placeName, limit) {
+  // Reasons stay folded under each place until opened (click the place), or all at once with the button. What is
+  // open survives the re-render on every update: keyed by agent, level and place.
+  const openReasons = new Set();
+  let allReasonsOpen = false;
+  function reasonsBar() {
+    const bar = el("div", "reasons-bar");
+    const btn = el("button", "reasons-all", allReasonsOpen ? "ซ่อนเหตุผล" : "แสดงเหตุผลทั้งหมด");
+    btn.type = "button";
+    btn.addEventListener("click", () => {
+      allReasonsOpen = !allReasonsOpen;
+      openReasons.clear();
+      for (const d of document.querySelectorAll("details.place-reasons-item")) d.open = allReasonsOpen;
+      for (const b of document.querySelectorAll(".reasons-all")) b.textContent = allReasonsOpen ? "ซ่อนเหตุผล" : "แสดงเหตุผลทั้งหมด";
+    });
+    bar.append(el("span", "reasons-hint", "กดชื่อที่เพื่อดูเหตุผล"), btn);
+    return bar;
+  }
+
+  // Every place the group chose (most first), each with its share; its reasons fold out underneath.
+  function placeReasons(places, lv, colour, placeName, keyPrefix) {
     const list = el("ol", "place-reasons");
     const chosen = places.filter((p) => lv.counts[p.choice_id])
       .sort((a, b) => lv.counts[b.choice_id] - lv.counts[a.choice_id]);
-    for (const p of chosen.slice(0, limit)) {
+    for (const p of chosen) {
       const id = p.choice_id;
       const li = el("li", "");
       const name = el("span", "place-reasons-name");
@@ -604,13 +623,21 @@
         row.append(el("span", "place-reasons-text", text), share(n, here));
         why.appendChild(row);
       };
-      for (const r of reasons.slice(0, 2)) line(shortLabel(r.label), r.count);
+      for (const r of reasons) line(shortLabel(r.label), r.count);
       if (silent > 0) line("ไม่ใส่เหตุผล", silent, "none");
-      li.append(name);
-      if (why.childElementCount) li.appendChild(why);
+      const key = `${keyPrefix}|${id}`;
+      const fold = el("details", "place-reasons-item");
+      fold.open = allReasonsOpen || openReasons.has(key);
+      const summary = el("summary", "");
+      summary.appendChild(name);
+      fold.append(summary, why);
+      fold.addEventListener("toggle", () => {
+        if (fold.open === allReasonsOpen) openReasons.delete(key);
+        else openReasons.add(key);
+      });
+      li.appendChild(fold);
       list.appendChild(li);
     }
-    if (chosen.length > limit) list.appendChild(el("li", "place-reasons-more", `และอีก ${chosen.length - limit} ที่`));
     return list;
   }
 
@@ -686,7 +713,7 @@
         const known = HAZARDS.find((h) => h.name === hazard);
         if (known) part.dataset.hazard = known.key;
         if (split && hazard) part.appendChild(el("h4", "agent-hazard-name", hazard));
-        part.appendChild(levelRows(rows, data, colour, placeName, split && hazard));
+        part.appendChild(levelRows(rows, data, colour, placeName, split && hazard, g.choice_id));
         card.appendChild(part);
       }
       grid.appendChild(card);
@@ -711,11 +738,12 @@
         summaryContainer.appendChild(tabs);
       }
     }
+    legend.appendChild(reasonsBar());
     summaryContainer.append(legend, grid);
   }
 
   // One row per level: its name, where the agent type's people were (a bar split by place) and the most chosen place.
-  function levelRows(rows, data, colour, placeName, underHazard) {
+  function levelRows(rows, data, colour, placeName, underHazard, agentKey) {
     const levels = el("div", "agent-levels");
     rows.forEach(([level, lv]) => {
       const row = el("div", "agent-level");
@@ -738,7 +766,7 @@
       if (lv.top.length === 1) top.dataset.c = colour.get(lv.top[0]);
       row.append(name, bar, top);
       // Why, level by level: each place this group chose here, with the reasons given for it.
-      if (lv.answered_count && lv.reasons) row.appendChild(placeReasons(data.places, lv, colour, placeName, 4));
+      if (lv.answered_count && lv.reasons) row.appendChild(placeReasons(data.places, lv, colour, placeName, `${agentKey}|${level.question_id}`));
       levels.appendChild(row);
     });
     return levels;
